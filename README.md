@@ -16,6 +16,25 @@ A **zero-dependency** (`stdlib` only for Python 3.9+, `.NET Standard 2.1` for Un
 - **Unity Demo Project**: `integrations/unity/SentienceDemo/` (`IMPLEMENTED BUT NOT FULLY VERIFIED`)
 - **Godot 4.3+ Demo Project**: `integrations/godot/SentienceDemo/` (`IMPLEMENTED BUT NOT FULLY VERIFIED`)
 
+## TII 2.0 Cognitive Engine
+
+`sentience.tii` provides the domain-independent TII 2.0 memory, knowledge graph,
+evidence, temporal, prediction, decision, execution, and self-evaluation layers.
+It is integrated into `NPCBrain` and is included in JSON save/load snapshots:
+
+```python
+from sentience import NPCBrain, TIIEngine
+
+brain = NPCBrain(seed=0)
+tii = TIIEngine(seed=0)
+tii.observe("gate", {"open": True}, source="sensor", evidence_level="verified_fact")
+decision = tii.make_decision(
+    goal="cross",
+    alternatives=[{"name": "wait"}, {"name": "cross"}],
+    chosen_option="cross",
+)
+```
+
 ## Reproduce All Verified Checks
 ```bash
 make -C native
