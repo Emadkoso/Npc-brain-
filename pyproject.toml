@@ -8,7 +8,7 @@ version = "1.0.1"
 description = "A zero-dependency behavioral cognitive SDK for game NPCs: beliefs, deception detection, homeostasis, anti-stuck recovery, and adaptive prediction."
 readme = "README.md"
 requires-python = ">=3.9"
-license = {text = "MIT"}
+license = {text = "Proprietary"}
 authors = [
   {name = "ENTITY 8 / SENTIENCE Research"}
 ]

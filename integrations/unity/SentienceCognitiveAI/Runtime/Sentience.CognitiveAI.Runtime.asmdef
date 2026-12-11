@@ -1,0 +1,14 @@
+{
+  "name": "Sentience.CognitiveAI.Runtime",
+  "rootNamespace": "Sentience.CognitiveAI",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,19 @@
+SENTIENCE — Game NPC Cognitive SDK
+COMMERCIAL SINGLE-SEAT / STUDIO PROPRIETARY LICENSE
+
+Copyright (c) 2026 ENTITY 8 / SENTIENCE Research. All Rights Reserved.
+
+1. GRANT OF LICENSE
+Subject to payment of the applicable license fee, ENTITY 8 / SENTIENCE Research ("Licensor") grants you ("Licensee") a non-exclusive, non-transferable, worldwide license to:
+(a) Install and use the SENTIENCE SDK source code (C#, GDScript, and Python reference) on a single seat (Individual License) or within a single legal studio entity (Studio License).
+(b) Modify the SDK internally for your own projects.
+(c) Compile and distribute the compiled binary form of the SDK as an integrated part of unlimited commercial or non-commercial games, interactive applications, or simulations.
+
+2. RESTRICTIONS
+Licensee SHALL NOT:
+(a) Resell, sublicense, rent, lease, publish, or redistribute the SDK source code (in original or modified form) as a standalone asset, plugin, library, template, or competing tool.
+(b) Upload the SDK source code to any public repository (including GitHub, GitLab, or public package registries) or open-source any portion of the SDK.
+(c) Remove or alter copyright notices from any source file.
+
+3. DISCLAIMER OF WARRANTY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
