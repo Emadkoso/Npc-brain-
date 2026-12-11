@@ -55,6 +55,21 @@ namespace Sentience.CognitiveAI
             _lastEnergy = maxEnergy;
         }
 
+        public float ComputeLocalUnknownRatio(WorldObservation obs)
+        {
+            int r = Math.Max(1, Budget.LocalUncertaintyRadius);
+            int localTotal = (2 * r + 1) * (2 * r + 1);
+            if (Beliefs.Cells.Count == 0) return 1.0f;
+            int localKnown = 0;
+            foreach (var coord in Beliefs.Cells.Keys)
+            {
+                if (Math.Abs(coord.X - obs.Position.X) <= r && Math.Abs(coord.Y - obs.Position.Y) <= r)
+                    localKnown++;
+            }
+            if (obs.VisibleCells.Count == 0 && localKnown == 0) return 1.0f;
+            return Math.Max(0f, Math.Min(1f, 1.0f - (localKnown / (float)localTotal)));
+        }
+
         public void ResetEpisode(float maxEnergy = 100f, bool? preserveSources = null)
         {
             bool keep = preserveSources ?? PersistTrust;
@@ -125,8 +140,7 @@ namespace Sentience.CognitiveAI
             // 4. UNDERSTAND: Update Homeostasis
             float energyDrop = Math.Max(0f, _lastEnergy - obs.Energy);
             _lastEnergy = obs.Energy;
-            int knownCount = Math.Max(1, Beliefs.Cells.Count);
-            float unknownRatio = Math.Max(0f, Math.Min(1f, 1.0f - (knownCount / 120.0f)));
+            float unknownRatio = ComputeLocalUnknownRatio(obs);
             float goalProgress = obs.GoalReached ? 1.0f : (obs.HasKey ? 0.5f : 0.1f);
 
             Homeostasis.Update(
@@ -437,6 +451,8 @@ namespace Sentience.CognitiveAI
             sw.Stop();
             float dtMs = (float)sw.Elapsed.TotalMilliseconds;
             LastTickTimeMs = dtMs;
+            if (!Budget.Unbounded && Budget.MaxTickHistory > 0 && TickTimesMs.Count >= Budget.MaxTickHistory)
+                TickTimesMs.RemoveAt(0);
             TickTimesMs.Add(dtMs);
 
             return new NPCCommand

@@ -1,36 +1,25 @@
-# SENTIENCE — Game NPC Cognitive SDK
+# SENTIENCE — Game NPC Cognitive SDK (v1.1.0)
 
-[![Tests](https://img.shields.io/badge/tests-38%2F38-brightgreen)]()
-[![Benchmark](https://img.shields.io/badge/benchmark-reproducible-blue)]()
-[![Honesty](https://img.shields.io/badge/reports-audited-blue)]()
+[![Tests](https://img.shields.io/badge/tests-51%2F51-brightgreen)]()
+[![Benchmark](https://img.shields.io/badge/benchmark-3360%20episodes-blue)]()
+[![License](https://img.shields.io/badge/license-Proprietary-orange)]()
 
-A **zero-dependency** (`stdlib` only) behavioral cognitive brain for game NPCs: partial-observability belief mapping, structured sign deception detection, operational homeostasis, anti-stuck escape recovery, budgeted A*/BFS planning, prediction-error learning, and meta-monitoring.
+A **zero-dependency** (`stdlib` only for Python 3.9+, `.NET Standard 2.1` for Unity, typed GDScript for Godot 4.3+) behavioral cognitive brain for game NPCs: partial-observability belief mapping, structured sign deception detection with claim aging, operational homeostasis, anti-stuck escape recovery, budgeted A*/BFS planning, prediction-error learning, save/load serialization, and meta-monitoring.
 
-> **Deterministic**: Same seed = same behavioral result across all 3,360 episodes, verified on **2026-12-11**.  
-> **Performance note**: Real wall-clock throughput at 200 concurrent NPCs in Python is **16.02–22.14 FPS** (see `docs/LIMITATIONS.md`).
+> **Deterministic & Bounded**: 100,000-tick single-NPC run confirmed `0.0 KB` process RSS growth between tick 10,000 and tick 100,000 (`291,868 KB` steady RSS).  
+> **Measured Python Throughput**: `38.09 FPS` at 200 NPCs without `tracemalloc` (`14.38 FPS` at 100 NPCs, `7.09 FPS` at 200 NPCs, `1.38 FPS` at 1000 NPCs under `tracemalloc` instrumentation; see `docs/LIMITATIONS.md`).
 
-## 5-Minute Quickstart
+## Documentation & Quickstart
+- **API Reference**: `docs/API_REFERENCE.md`
+- **Engine Quickstarts & Troubleshooting**: `docs/QUICKSTART_ENGINES.md`
+- **Honest Limitations**: `docs/LIMITATIONS.md`
+- **Unity Demo Project**: `integrations/unity/SentienceDemo/` (`IMPLEMENTED BUT NOT FULLY VERIFIED`)
+- **Godot 4.3+ Demo Project**: `integrations/godot/SentienceDemo/` (`IMPLEMENTED BUT NOT FULLY VERIFIED`)
 
-### 1. Install
+## Reproduce All Verified Checks
 ```bash
-git clone <repo-url> sentience && cd sentience
-pip install -e .
-```
-For running tests, statistics, and plots:
-```bash
-pip install -r requirements-dev.txt
-```
-
-### 2. Run Tests & Full Benchmark (3,360 Episodes)
-```bash
-pytest tests/ -v
-python benchmarks/run_all.py --seeds 40 --output results/
+python3 -m pytest tests/ -v
+python3 -m benchmarks.v11_real_game_experiment
+python3 -m benchmarks.v11_scalability
 sh ./run_full_benchmark.sh
 ```
-
-### 3. Engine Integrations
-- **Python Headless**: `integrations/python_headless/runner.py`
-- **Unity (C#)**: `integrations/unity/SentienceBridge.cs` (39 LOC, skeleton — not tested in Unity Editor)
-- **Godot 4 (GDScript)**: `integrations/godot/sentience_bridge.gd` (26 LOC, skeleton — not tested in Godot Engine)
-
-See `AUDIT_REPORT.md`, `results/REPORT.md`, `docs/ARCHITECTURE.md`, `docs/BENCHMARK.md`, and `docs/LIMITATIONS.md`.

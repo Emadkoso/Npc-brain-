@@ -41,7 +41,7 @@ func step(obs: SentienceTypes.WorldObservation) -> SentienceTypes.NPCCommand:
 
 	var energy_drop := maxf(0.0, last_energy - obs.energy)
 	last_energy = obs.energy
-	var unknown_ratio := clampf(1.0 - (float(maxi(1, beliefs.cells.size())) / 120.0), 0.0, 1.0)
+	var unknown_ratio := compute_local_unknown_ratio(obs)
 	var gp := 1.0 if obs.goal_reached else (0.5 if obs.has_key else 0.1)
 	homeostasis.update(obs.energy, obs.last_action_event, obs.last_damage, beliefs.memory_pressure(), unknown_ratio, gp, err_val)
 
@@ -158,3 +158,16 @@ func _build_cmd(act: SentienceTypes.ActionType, has_t: bool, target: Vector2i, r
 	cmd.tick_time_ms = float(Time.get_ticks_usec() - t0_usec) / 1000.0
 	cmd.subgoal = subgoal
 	return cmd
+
+func compute_local_unknown_ratio(obs: SentienceTypes.WorldObservation) -> float:
+	var r := 5
+	var local_total := float((2 * r + 1) * (2 * r + 1))
+	if beliefs.cells.is_empty():
+		return 1.0
+	var local_known := 0
+	for coord in beliefs.cells.keys():
+		if absi(coord.x - obs.position.x) <= r and absi(coord.y - obs.position.y) <= r:
+			local_known += 1
+	if obs.visible_cells.is_empty() and local_known == 0:
+		return 1.0
+	return clampf(1.0 - (float(local_known) / local_total), 0.0, 1.0)

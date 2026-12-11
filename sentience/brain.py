@@ -7,26 +7,33 @@ RECEIVE -> UNDERSTAND -> BELIEVE -> PLAN -> EXECUTE -> OBSERVE -> DETECT ERROR -
 from __future__ import annotations
 
 import json
+import math
 import random
 import sys
+import threading
 import time
+from collections import deque
+from contextlib import nullcontext
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 
 from sentience.anti_stuck import AntiStuckMonitor
-from sentience.beliefs import BeliefStore
+from sentience.beliefs import BeliefStore, PendingClaim
 from sentience.homeostasis import HomeostasisController
 from sentience.meta import MetaMonitor
 from sentience.navigator import Navigator
 from sentience.prediction import PredictionEngine
-from sentience.self_model import SelfModel
+from sentience.self_model import ScenarioStats, SelfModel
 from sentience.types import (
     ACTION_DELTAS,
     DELTA_TO_ACTION,
     ActionType,
+    BeliefCell,
     BudgetConfig,
     Coord,
     NPCCommand,
+    SignClaim,
+    SourceTrust,
     TileType,
     WorldObservation,
 )
@@ -43,18 +50,23 @@ class NPCBrain:
         decision_log_path: Optional[str] = None,
         prediction_log_path: Optional[str] = None,
         persist_trust: bool = True,
+        thread_safe: bool = False,
     ) -> None:
         self.rng = random.Random(seed)
         self.seed = seed
         self.budget = budget or BudgetConfig()
         self.persist_trust = persist_trust
+        self.thread_safe = thread_safe
+        self._lock = threading.RLock() if thread_safe else nullcontext()
 
         self.beliefs = BeliefStore(self.budget)
         self.homeostasis = HomeostasisController(max_energy=max_energy)
         self.navigator = Navigator(self.budget)
         self.anti_stuck = AntiStuckMonitor()
-        self.prediction = PredictionEngine(log_path=prediction_log_path)
-        self.self_model = SelfModel()
+        err_cap = 0 if (self.budget.unbounded or self.budget.max_error_history <= 0) else self.budget.max_error_history
+        out_cap = 0 if (self.budget.unbounded or self.budget.max_prediction_outcomes <= 0) else self.budget.max_prediction_outcomes
+        self.prediction = PredictionEngine(log_path=prediction_log_path, max_error_history=err_cap)
+        self.self_model = SelfModel(max_prediction_outcomes=out_cap)
         self.meta = MetaMonitor()
 
         self.decision_log_path = Path(decision_log_path) if decision_log_path else None
@@ -65,11 +77,13 @@ class NPCBrain:
         self.last_energy: float = max_energy
         self.last_target: Optional[Coord] = None
         self.last_tick_time_ms: float = 0.0
-        self.tick_times_ms: List[float] = []
+        tick_cap = None if (self.budget.unbounded or self.budget.max_tick_history <= 0) else self.budget.max_tick_history
+        self.tick_times_ms: Deque[float] = deque(maxlen=tick_cap)
+        self.total_ticks: int = 0
         self._episode_false_trust: int = 0
 
     def reset_episode(self, max_energy: float = 100.0, preserve_sources: Optional[bool] = None) -> None:
-        """Reset episode-local state while optionally preserving learned source trust."""
+        """Reset episode-local state while optionally preserving learned source trust and long-term learning."""
         keep = self.persist_trust if preserve_sources is None else preserve_sources
         saved_sources = self.beliefs.evidence.sources if keep else {}
 
@@ -87,14 +101,100 @@ class NPCBrain:
         self.last_target = None
         self._episode_false_trust = 0
 
+    def compute_local_unknown_ratio(self, obs: WorldObservation) -> float:
+        """Compute local uncertainty over the local neighborhood around obs.position,
+        strictly separated from global historical memory."""
+        r = max(1, self.budget.local_uncertainty_radius)
+        local_total = (2 * r + 1) ** 2
+        px, py = obs.position
+        cells = self.beliefs.cells
+        if not cells:
+            return 1.0
+
+        # Choose faster scan: iterate local window if smaller than total cells, else iterate cells
+        if len(cells) >= local_total:
+            local_known = 0
+            for dx in range(-r, r + 1):
+                nx = px + dx
+                for dy in range(-r, r + 1):
+                    if (nx, dy) in cells:
+                        local_known += 1
+        else:
+            local_known = 0
+            for cx, cy in cells:
+                if abs(cx - px) <= r and abs(cy - py) <= r:
+                    local_known += 1
+
+        if not obs.visible_cells and local_known == 0:
+            return 1.0
+        return max(0.0, min(1.0, 1.0 - (local_known / float(local_total))))
+
+    def _sanitize_observation(self, obs: WorldObservation) -> WorldObservation:
+        energy = obs.energy if (isinstance(obs.energy, (int, float)) and math.isfinite(obs.energy)) else 0.0
+        max_e = obs.max_energy if (isinstance(obs.max_energy, (int, float)) and math.isfinite(obs.max_energy) and obs.max_energy > 0.0) else 100.0
+        dmg = obs.last_damage if (isinstance(obs.last_damage, (int, float)) and math.isfinite(obs.last_damage) and obs.last_damage >= 0.0) else 0.0
+        pos = (int(obs.position[0]), int(obs.position[1]))
+        vis = obs.visible_cells if obs.visible_cells is not None else []
+        goal = (int(obs.active_goal[0]), int(obs.active_goal[1])) if obs.active_goal is not None else None
+        return WorldObservation(
+            step=int(obs.step),
+            position=pos,
+            energy=max(0.0, energy),
+            max_energy=max_e,
+            visible_cells=vis,
+            last_action_event=str(obs.last_action_event or "none"),
+            last_damage=dmg,
+            active_goal=goal,
+            has_key=bool(obs.has_key),
+            goal_reached=bool(obs.goal_reached),
+            scenario_name=str(obs.scenario_name or "default"),
+        )
+
     def step(self, obs: WorldObservation) -> NPCCommand:
+        with self._lock:
+            return self._step_unlocked(self._sanitize_observation(obs))
+
+    def step_cached_fast(self, obs: WorldObservation) -> NPCCommand:
+        """Fast-path continuation for StaggeredScheduler when cached path is valid."""
+        with self._lock:
+            obs = self._sanitize_observation(obs)
+            t0 = time.perf_counter()
+            idx = self.navigator._cached_index.get(obs.position)
+            path = self.navigator.cached_path
+            if (
+                path is not None
+                and idx is not None
+                and idx + 1 < len(path)
+                and not self.beliefs.boundary_changed
+                and self.beliefs.is_passable(path[idx + 1], has_key=obs.has_key)
+                and not self.anti_stuck.is_blacklisted(path[idx + 1], obs.step)
+            ):
+                next_pos = path[idx + 1]
+                action = DELTA_TO_ACTION.get((next_pos[0] - obs.position[0], next_pos[1] - obs.position[1]), ActionType.WAIT)
+                return self._build_command(
+                    action=action,
+                    target=next_pos,
+                    intent_reason="cached_staggered_step",
+                    is_escaping=False,
+                    algorithm="A*_CACHED",
+                    nodes_expanded=0,
+                    subgoal="cached",
+                    info_loss=False,
+                    t0=t0,
+                    obs=obs,
+                )
+            return self._step_unlocked(obs)
+
+    def _step_unlocked(self, obs: WorldObservation) -> NPCCommand:
         t0 = time.perf_counter()
 
         # 1. RECEIVE & OBSERVE: Evaluate previous prediction against current observation
-        obs_cell = next(
-            (c for c in obs.visible_cells if (c.x, c.y) == obs.position),
-            None,
-        )
+        obs_cell = None
+        px, py = obs.position
+        for c in obs.visible_cells:
+            if c.x == px and c.y == py:
+                obs_cell = c
+                break
         observed_tile = obs_cell.tile_type if obs_cell else None
         pred_err = self.prediction.evaluate_observation(
             step=obs.step,
@@ -106,6 +206,7 @@ class NPCBrain:
 
         # 2. DETECT ERROR & REPAIR / LEARN
         err_val = 0.0
+        source_err_signal = False
         if pred_err is not None:
             err_val = pred_err.prediction_error
             self.self_model.record_prediction_outcome(
@@ -117,17 +218,17 @@ class NPCBrain:
             elif pred_err.cause == "source_error" and pred_err.source_id:
                 self.beliefs.evidence.contradict_source(pred_err.source_id)
                 self._episode_false_trust += 1
+                source_err_signal = True
 
         # 3. BELIEVE: Update BeliefStore from visible_cells only (never hidden map)
         b_stats = self.beliefs.update_from_observation(obs.step, obs.visible_cells)
         has_contradiction = b_stats["contradictions"] > 0
+        has_source_contradiction = source_err_signal or (b_stats.get("source_contradictions", 0) > 0)
 
-        # 4. UNDERSTAND: Update Homeostasis
+        # 4. UNDERSTAND: Update Homeostasis (local uncertainty separated from global memory)
         energy_drop = max(0.0, self.last_energy - obs.energy)
         self.last_energy = obs.energy
-        known_count = max(1, len(self.beliefs.cells))
-        # Estimate unknown ratio in local 15x15 neighborhood (~225 cells)
-        unknown_ratio = max(0.0, min(1.0, 1.0 - (known_count / 120.0)))
+        unknown_ratio = self.compute_local_unknown_ratio(obs)
         goal_progress = 1.0 if obs.goal_reached else (0.5 if obs.has_key else 0.1)
 
         self.homeostasis.update(
@@ -153,7 +254,7 @@ class NPCBrain:
             path_failed=False,
         )
 
-        # 5. Subgoal Selection: key -> cache -> goal -> frontier -> unknown
+        # 5. Subgoal Selection: key -> cache -> goal -> frontier -> unknown (O(1) via special_coords)
         subgoal_name, target_coord = self._select_subgoal(obs)
 
         # Check documented hazard damage
@@ -169,8 +270,7 @@ class NPCBrain:
         plan_res = None
         if target_coord is not None:
             if target_coord == obs.position:
-                # Stand on key/cache/relay -> INTERACT
-                cmd = self._build_command(
+                return self._build_command(
                     action=ActionType.INTERACT,
                     target=target_coord,
                     intent_reason=f"interact_{subgoal_name}",
@@ -182,7 +282,6 @@ class NPCBrain:
                     t0=t0,
                     obs=obs,
                 )
-                return cmd
 
             plan_res = self.navigator.plan(
                 start=obs.position,
@@ -200,7 +299,7 @@ class NPCBrain:
 
         # 7. META-AWARENESS (mu_t)
         est_steps = (
-            abs(obs.position[0] - target_coord[0]) + abs(obs.position[1] - target_coord[1])
+            abs(px - target_coord[0]) + abs(py - target_coord[1])
             if target_coord
             else 10
         )
@@ -213,6 +312,7 @@ class NPCBrain:
             energy_drop_rate=max(1.0, energy_drop),
             estimated_steps_to_goal=est_steps,
             confidence=self.homeostasis.state.confidence,
+            has_source_contradiction=has_source_contradiction,
         )
 
         if meta_int.should_demote_goal and target_coord is not None:
@@ -231,7 +331,6 @@ class NPCBrain:
             )
             is_escaping = True
 
-            # Try frontier BFS or any safe non-blacklisted neighbor
             bfs_res = self.navigator.find_frontier_bfs(
                 start=obs.position,
                 belief_store=self.beliefs,
@@ -241,7 +340,7 @@ class NPCBrain:
             )
             if bfs_res.path is not None and len(bfs_res.path) >= 2:
                 next_pos = bfs_res.path[1]
-                action = DELTA_TO_ACTION.get((next_pos[0] - obs.position[0], next_pos[1] - obs.position[1]), ActionType.WAIT)
+                action = DELTA_TO_ACTION.get((next_pos[0] - px, next_pos[1] - py), ActionType.WAIT)
                 return self._build_command(
                     action=action,
                     target=next_pos,
@@ -255,11 +354,10 @@ class NPCBrain:
                     obs=obs,
                 )
             else:
-                # Fallback to random safe neighbor
                 safe_neighbors = self._safe_neighbors(obs.position, obs.has_key, obs.step)
                 if safe_neighbors:
                     next_pos = self.rng.choice(safe_neighbors)
-                    action = DELTA_TO_ACTION[(next_pos[0] - obs.position[0], next_pos[1] - obs.position[1])]
+                    action = DELTA_TO_ACTION[(next_pos[0] - px, next_pos[1] - py)]
                     return self._build_command(
                         action=action,
                         target=next_pos,
@@ -276,7 +374,7 @@ class NPCBrain:
         # Normal execution from A* path
         if plan_res is not None and plan_res.path is not None and len(plan_res.path) >= 2:
             next_pos = plan_res.path[1]
-            action = DELTA_TO_ACTION.get((next_pos[0] - obs.position[0], next_pos[1] - obs.position[1]), ActionType.WAIT)
+            action = DELTA_TO_ACTION.get((next_pos[0] - px, next_pos[1] - py), ActionType.WAIT)
             self.beliefs.acknowledge_boundary_change()
             return self._build_command(
                 action=action,
@@ -301,7 +399,7 @@ class NPCBrain:
         )
         if bfs_res.path is not None and len(bfs_res.path) >= 2:
             next_pos = bfs_res.path[1]
-            action = DELTA_TO_ACTION.get((next_pos[0] - obs.position[0], next_pos[1] - obs.position[1]), ActionType.WAIT)
+            action = DELTA_TO_ACTION.get((next_pos[0] - px, next_pos[1] - py), ActionType.WAIT)
             self.beliefs.acknowledge_boundary_change()
             return self._build_command(
                 action=action,
@@ -320,7 +418,7 @@ class NPCBrain:
         safe_neighbors = self._safe_neighbors(obs.position, obs.has_key, obs.step)
         if safe_neighbors:
             next_pos = self.rng.choice(safe_neighbors)
-            action = DELTA_TO_ACTION[(next_pos[0] - obs.position[0], next_pos[1] - obs.position[1])]
+            action = DELTA_TO_ACTION[(next_pos[0] - px, next_pos[1] - py)]
             return self._build_command(
                 action=action,
                 target=next_pos,
@@ -348,65 +446,82 @@ class NPCBrain:
         )
 
     def _select_subgoal(self, obs: WorldObservation) -> Tuple[str, Optional[Coord]]:
-        """Select subgoal in priority: key -> cache -> goal -> frontier -> unknown."""
-        keys: List[Coord] = []
-        caches: List[Coord] = []
-        goals: List[Coord] = []
-        relays: List[Coord] = []
+        """Select subgoal in priority: key -> cache -> goal -> frontier -> unknown (O(1) indexed)."""
+        special = self.beliefs.special_coords
+        demoted = self.demoted_goals
+        px, py = obs.position
 
-        for coord, cell in self.beliefs.cells.items():
-            if coord in self.demoted_goals:
-                continue
-            if cell.tile_type == TileType.KEY.value and not obs.has_key:
-                keys.append(coord)
-            elif cell.tile_type == TileType.CACHE.value:
-                caches.append(coord)
-            elif cell.tile_type == TileType.GOAL.value:
-                goals.append(coord)
-            elif cell.tile_type == TileType.RELAY.value and cell.relay_active is False:
-                relays.append(coord)
+        def nearest(coords_iter) -> Optional[Coord]:
+            best = None
+            best_d = 10**9
+            for c in coords_iter:
+                if c in demoted:
+                    continue
+                d = abs(c[0] - px) + abs(c[1] - py)
+                if d < best_d:
+                    best_d = d
+                    best = c
+            return best
 
-        if obs.active_goal is not None and obs.active_goal not in self.demoted_goals and obs.active_goal not in goals:
-            goals.append(obs.active_goal)
-
-        def nearest(coords: List[Coord]) -> Optional[Coord]:
-            if not coords:
-                return None
-            return min(coords, key=lambda c: abs(c[0] - obs.position[0]) + abs(c[1] - obs.position[1]))
+        caches_set = special[TileType.CACHE.value]
+        keys_set = special[TileType.KEY.value] if not obs.has_key else ()
+        goals_set = special[TileType.GOAL.value]
 
         # If energy is low and cache is known, prioritize cache
-        if self.homeostasis.state.energy_ratio < 0.45 and caches:
-            return "cache", nearest(caches)
+        if self.homeostasis.state.energy_ratio < 0.45 and caches_set:
+            c = nearest(caches_set)
+            if c is not None:
+                return "cache", c
 
         # If key needed and known
-        if not obs.has_key and keys:
-            return "key", nearest(keys)
+        if not obs.has_key and keys_set:
+            k = nearest(keys_set)
+            if k is not None:
+                return "key", k
+
+        has_known_goal = any(g not in demoted for g in goals_set) or (
+            obs.active_goal is not None and obs.active_goal not in demoted
+        )
 
         # If uncertainty > 0.7 and no direct goal seen, prefer exploration
-        if self.homeostasis.should_prefer_explore() and not goals:
+        if self.homeostasis.should_prefer_explore() and not has_known_goal:
             return "frontier", None
 
-        if caches and self.homeostasis.state.energy_ratio < 0.7:
-            return "cache", nearest(caches)
+        if caches_set and self.homeostasis.state.energy_ratio < 0.7:
+            c = nearest(caches_set)
+            if c is not None:
+                return "cache", c
 
-        if goals:
-            return "goal", nearest(goals)
+        if has_known_goal:
+            candidates = [g for g in goals_set if g not in demoted]
+            if obs.active_goal is not None and obs.active_goal not in demoted and obs.active_goal not in goals_set:
+                candidates.append(obs.active_goal)
+            g = nearest(candidates)
+            if g is not None:
+                return "goal", g
 
-        if relays:
-            return "relay", nearest(relays)
+        relays_set = special[TileType.RELAY.value]
+        if relays_set:
+            inactive_relays = [
+                r for r in relays_set
+                if r not in demoted and (rc := self.beliefs.cells.get(r)) is not None and rc.relay_active is False
+            ]
+            if inactive_relays:
+                return "relay", nearest(inactive_relays)
 
-        # Check trusted sign claims (only if trust_score >= 0.45)
-        trusted = self.beliefs.get_trusted_claims(min_trust=0.45)
+        # Check trusted sign claims (aging stale claims first)
+        trusted = self.beliefs.get_trusted_claims(min_trust=0.45, current_step=obs.step)
         for pc in trusted:
-            if pc.claimed_kind in ("goal", "key", "cache") and pc.coord not in self.demoted_goals:
+            if pc.claimed_kind in ("goal", "key", "cache") and pc.coord not in demoted:
                 return f"trusted_claim_{pc.claimed_kind}", pc.coord
 
         return "frontier", None
 
     def _safe_neighbors(self, pos: Coord, has_key: bool, step: int) -> List[Coord]:
         out: List[Coord] = []
+        px, py = pos
         for dx, dy in ((0, -1), (0, 1), (1, 0), (-1, 0)):
-            nxt = (pos[0] + dx, pos[1] + dy)
+            nxt = (px + dx, py + dy)
             if self.beliefs.is_passable(nxt, has_key=has_key) and not self.anti_stuck.is_blacklisted(nxt, step):
                 out.append(nxt)
         return out
@@ -445,6 +560,7 @@ class NPCBrain:
         dt_ms = (time.perf_counter() - t0) * 1000.0
         self.last_tick_time_ms = dt_ms
         self.tick_times_ms.append(dt_ms)
+        self.total_ticks += 1
 
         cmd = NPCCommand(
             action=action,
@@ -497,12 +613,237 @@ class NPCBrain:
         )
 
     def memory_footprint_kb(self) -> float:
+        pending_count = sum(len(v) for v in self.beliefs.evidence.pending_claims.values())
+        cached_len = len(self.navigator.cached_path) if self.navigator.cached_path else 0
         total_bytes = (
             sys.getsizeof(self.beliefs.cells)
             + len(self.beliefs.cells) * 160
             + sys.getsizeof(self.beliefs.evidence.sources)
             + len(self.beliefs.evidence.sources) * 96
+            + sys.getsizeof(self.beliefs.evidence.pending_claims)
+            + pending_count * 72
             + sys.getsizeof(self.tick_times_ms)
             + len(self.tick_times_ms) * 8
+            + sys.getsizeof(self.prediction.errors_history)
+            + len(self.prediction.errors_history) * 128
+            + sys.getsizeof(self.self_model.prediction_outcomes)
+            + len(self.self_model.prediction_outcomes) * 56
+            + sys.getsizeof(self.demoted_goals)
+            + len(self.demoted_goals) * 48
+            + sys.getsizeof(self.anti_stuck.blacklist)
+            + len(self.anti_stuck.blacklist) * 48
+            + sys.getsizeof(self.anti_stuck.history)
+            + len(self.anti_stuck.history) * 32
+            + cached_len * 32
         )
         return round(total_bytes / 1024.0, 3)
+
+    def get_debug_snapshot(self) -> Dict[str, Any]:
+        """Return a developer-friendly snapshot of the NPC's cognitive state."""
+        with self._lock:
+            trusted = [s.source_id for s in self.beliefs.evidence.sources.values() if s.trust_score >= 0.45]
+            untrusted = [s.source_id for s in self.beliefs.evidence.sources.values() if s.trust_score < 0.25]
+            return {
+                "total_ticks": self.total_ticks,
+                "belief_count": len(self.beliefs.cells),
+                "pending_claims": sum(len(v) for v in self.beliefs.evidence.pending_claims.values()),
+                "demoted_goals": [list(c) for c in sorted(self.demoted_goals)],
+                "energy": round(self.homeostasis.state.energy, 3),
+                "stress": round(self.homeostasis.state.stress, 4),
+                "confidence": round(self.homeostasis.state.confidence, 4),
+                "uncertainty": round(self.homeostasis.state.uncertainty, 4),
+                "learned_hazard_cost": self.prediction.learned_hazard_cost,
+                "learned_crack_cost": self.prediction.learned_crack_cost,
+                "trusted_sources": sorted(trusted),
+                "untrusted_sources": sorted(untrusted),
+                "last_tick_time_ms": round(self.last_tick_time_ms, 4),
+                "memory_footprint_kb": self.memory_footprint_kb(),
+            }
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialize full cognitive state to a JSON-compatible dictionary."""
+        with self._lock:
+            return {
+                "version": "1.1.0",
+                "seed": self.seed,
+                "persist_trust": self.persist_trust,
+                "thread_safe": self.thread_safe,
+                "budget": {
+                    "max_nodes_expanded_per_tick": self.budget.max_nodes_expanded_per_tick,
+                    "max_belief_updates_per_tick": self.budget.max_belief_updates_per_tick,
+                    "max_belief_size": self.budget.max_belief_size,
+                    "re_plan_interval": self.budget.re_plan_interval,
+                    "unbounded": self.budget.unbounded,
+                    "max_tick_history": self.budget.max_tick_history,
+                    "max_error_history": self.budget.max_error_history,
+                    "max_prediction_outcomes": self.budget.max_prediction_outcomes,
+                    "max_pending_claims": self.budget.max_pending_claims,
+                    "claim_max_age_steps": self.budget.claim_max_age_steps,
+                    "local_uncertainty_radius": self.budget.local_uncertainty_radius,
+                },
+                "homeostasis": {
+                    "energy": self.homeostasis.state.energy,
+                    "max_energy": self.homeostasis.state.max_energy,
+                    "stress": self.homeostasis.state.stress,
+                    "confidence": self.homeostasis.state.confidence,
+                    "uncertainty": self.homeostasis.state.uncertainty,
+                    "memory_pressure": self.homeostasis.state.memory_pressure,
+                    "goal_progress": self.homeostasis.state.goal_progress,
+                },
+                "cells": [
+                    {
+                        "coord": [c[0], c[1]],
+                        "tile_type": b.tile_type,
+                        "overlay": b.overlay,
+                        "sign_claim": {"kind": b.sign_claim.kind, "x": b.sign_claim.x, "y": b.sign_claim.y} if b.sign_claim else None,
+                        "sign_source": b.sign_source,
+                        "first_seen_step": b.first_seen_step,
+                        "last_seen_step": b.last_seen_step,
+                        "confidence": b.confidence,
+                        "source_type": b.source_type,
+                        "observed_damage": b.observed_damage,
+                        "gate_open": b.gate_open,
+                        "relay_active": b.relay_active,
+                    }
+                    for c, b in self.beliefs.cells.items()
+                ],
+                "sources": {
+                    sid: {
+                        "trust_score": st.trust_score,
+                        "claims_made": st.claims_made,
+                        "claims_supported": st.claims_supported,
+                        "claims_contradicted": st.claims_contradicted,
+                    }
+                    for sid, st in self.beliefs.evidence.sources.items()
+                },
+                "pending_claims": [
+                    {
+                        "coord": [pc.coord[0], pc.coord[1]],
+                        "claimed_kind": pc.claimed_kind,
+                        "source_id": pc.source_id,
+                        "step_received": pc.step_received,
+                    }
+                    for clist in self.beliefs.evidence.pending_claims.values()
+                    for pc in clist
+                ],
+                "prediction": {
+                    "learned_hazard_cost": self.prediction.learned_hazard_cost,
+                    "learned_crack_cost": self.prediction.learned_crack_cost,
+                    "total_errors_recorded": self.prediction.total_errors_recorded,
+                    "total_nonzero_errors": self.prediction.total_nonzero_errors,
+                },
+                "self_model": {
+                    "total_prediction_count": self.self_model.total_prediction_count,
+                    "total_prediction_correct": self.self_model.total_prediction_correct,
+                    "total_brier_sum": self.self_model.total_brier_sum,
+                    "stuck_events_count": self.self_model.stuck_events_count,
+                    "escape_successes_count": self.self_model.escape_successes_count,
+                    "deception_detected_count": self.self_model.deception_detected_count,
+                    "deception_encountered_count": self.self_model.deception_encountered_count,
+                    "false_trust_count": self.self_model.false_trust_count,
+                    "scenarios": {
+                        k: {
+                            "episodes": v.episodes,
+                            "successes": v.successes,
+                            "total_steps_on_success": v.total_steps_on_success,
+                        }
+                        for k, v in self.self_model.scenarios.items()
+                    },
+                },
+                "demoted_goals": [list(g) for g in self.demoted_goals],
+                "last_energy": self.last_energy,
+                "last_target": list(self.last_target) if self.last_target else None,
+                "total_ticks": self.total_ticks,
+            }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "NPCBrain":
+        """Restore an NPCBrain instance from a dictionary produced by `to_dict()`."""
+        b_raw = data.get("budget", {})
+        budget = BudgetConfig(**b_raw) if b_raw else BudgetConfig()
+        h_raw = data.get("homeostasis", {})
+        brain = cls(
+            seed=int(data.get("seed", 0)),
+            max_energy=float(h_raw.get("max_energy", 100.0)),
+            budget=budget,
+            persist_trust=bool(data.get("persist_trust", True)),
+            thread_safe=bool(data.get("thread_safe", False)),
+        )
+        hs = brain.homeostasis.state
+        hs.energy = float(h_raw.get("energy", hs.max_energy))
+        hs.stress = float(h_raw.get("stress", 0.0))
+        hs.confidence = float(h_raw.get("confidence", 0.7))
+        hs.uncertainty = float(h_raw.get("uncertainty", 0.5))
+        hs.memory_pressure = float(h_raw.get("memory_pressure", 0.0))
+        hs.goal_progress = float(h_raw.get("goal_progress", 0.0))
+
+        for c_raw in data.get("cells", []):
+            coord = (int(c_raw["coord"][0]), int(c_raw["coord"][1]))
+            sc_raw = c_raw.get("sign_claim")
+            sc = SignClaim(kind=sc_raw["kind"], x=int(sc_raw["x"]), y=int(sc_raw["y"])) if sc_raw else None
+            bc = BeliefCell(
+                coord=coord,
+                tile_type=str(c_raw["tile_type"]),
+                overlay=c_raw.get("overlay"),
+                sign_claim=sc,
+                sign_source=c_raw.get("sign_source"),
+                first_seen_step=int(c_raw.get("first_seen_step", 0)),
+                last_seen_step=int(c_raw.get("last_seen_step", 0)),
+                confidence=float(c_raw.get("confidence", 1.0)),
+                source_type=str(c_raw.get("source_type", "direct")),
+                observed_damage=float(c_raw.get("observed_damage", 0.0)),
+                gate_open=c_raw.get("gate_open"),
+                relay_active=c_raw.get("relay_active"),
+            )
+            brain.beliefs.cells[coord] = bc
+            brain.beliefs._update_special_index(coord, None, bc.tile_type)
+
+        for sid, s_raw in data.get("sources", {}).items():
+            brain.beliefs.evidence.sources[sid] = SourceTrust(
+                source_id=sid,
+                trust_score=float(s_raw["trust_score"]),
+                claims_made=int(s_raw.get("claims_made", 0)),
+                claims_supported=int(s_raw.get("claims_supported", 0)),
+                claims_contradicted=int(s_raw.get("claims_contradicted", 0)),
+            )
+
+        for pc_raw in data.get("pending_claims", []):
+            coord = (int(pc_raw["coord"][0]), int(pc_raw["coord"][1]))
+            pc = PendingClaim(
+                coord=coord,
+                claimed_kind=str(pc_raw["claimed_kind"]),
+                source_id=str(pc_raw["source_id"]),
+                step_received=int(pc_raw["step_received"]),
+            )
+            brain.beliefs.evidence.pending_claims.setdefault(coord, []).append(pc)
+            brain.beliefs.evidence._total_pending_count += 1
+
+        p_raw = data.get("prediction", {})
+        brain.prediction.learned_hazard_cost = float(p_raw.get("learned_hazard_cost", 5.0))
+        brain.prediction.learned_crack_cost = float(p_raw.get("learned_crack_cost", 3.0))
+        brain.prediction.total_errors_recorded = int(p_raw.get("total_errors_recorded", 0))
+        brain.prediction.total_nonzero_errors = int(p_raw.get("total_nonzero_errors", 0))
+
+        sm_raw = data.get("self_model", {})
+        sm = brain.self_model
+        sm.total_prediction_count = int(sm_raw.get("total_prediction_count", 0))
+        sm.total_prediction_correct = int(sm_raw.get("total_prediction_correct", 0))
+        sm.total_brier_sum = float(sm_raw.get("total_brier_sum", 0.0))
+        sm.stuck_events_count = int(sm_raw.get("stuck_events_count", 0))
+        sm.escape_successes_count = int(sm_raw.get("escape_successes_count", 0))
+        sm.deception_detected_count = int(sm_raw.get("deception_detected_count", 0))
+        sm.deception_encountered_count = int(sm_raw.get("deception_encountered_count", 0))
+        sm.false_trust_count = int(sm_raw.get("false_trust_count", 0))
+        for k, v in sm_raw.get("scenarios", {}).items():
+            sm.scenarios[k] = ScenarioStats(
+                episodes=int(v["episodes"]),
+                successes=int(v["successes"]),
+                total_steps_on_success=int(v["total_steps_on_success"]),
+            )
+
+        brain.demoted_goals = {(int(g[0]), int(g[1])) for g in data.get("demoted_goals", [])}
+        brain.last_energy = float(data.get("last_energy", hs.max_energy))
+        lt = data.get("last_target")
+        brain.last_target = (int(lt[0]), int(lt[1])) if lt else None
+        brain.total_ticks = int(data.get("total_ticks", 0))
+        return brain

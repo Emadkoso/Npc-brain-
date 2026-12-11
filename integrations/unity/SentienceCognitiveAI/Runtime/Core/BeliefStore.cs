@@ -21,6 +21,9 @@ namespace Sentience.CognitiveAI
         public readonly Dictionary<Coord, List<PendingClaim>> PendingClaims = new Dictionary<Coord, List<PendingClaim>>();
         public int DeceptionsDetected { get; private set; }
         public int DeceptionsEncountered { get; private set; }
+        public int StaleClaimsExpired { get; private set; }
+        public int LastSourceContradictions { get; private set; }
+        public int ClaimMaxAgeSteps { get; set; } = 200;
 
         public SourceTrust GetSource(string sourceId)
         {
@@ -66,7 +69,25 @@ namespace Sentience.CognitiveAI
             src.TrustScore = Math.Min(0.98f, src.TrustScore + 0.15f * (1.0f - src.TrustScore));
         }
 
-        public List<(string SourceId, bool Supported)> VerifyAgainstObservation(CellPerception cell)
+        public int PruneStaleClaims(int currentStep)
+        {
+            if (ClaimMaxAgeSteps <= 0 || PendingClaims.Count == 0) return 0;
+            int expired = 0;
+            var emptyCoords = new List<Coord>();
+            foreach (var kv in PendingClaims)
+            {
+                var list = kv.Value;
+                int before = list.Count;
+                list.RemoveAll(pc => (currentStep - pc.StepReceived) > ClaimMaxAgeSteps);
+                expired += before - list.Count;
+                if (list.Count == 0) emptyCoords.Add(kv.Key);
+            }
+            foreach (var c in emptyCoords) PendingClaims.Remove(c);
+            StaleClaimsExpired += expired;
+            return expired;
+        }
+
+        public List<(string SourceId, bool Supported)> VerifyAgainstObservation(CellPerception cell, int? currentStep = null)
         {
             var results = new List<(string, bool)>();
             var coord = new Coord(cell.X, cell.Y);
@@ -76,6 +97,11 @@ namespace Sentience.CognitiveAI
             PendingClaims.Remove(coord);
             foreach (var pc in claims)
             {
+                if (currentStep.HasValue && ClaimMaxAgeSteps > 0 && (currentStep.Value - pc.StepReceived) > ClaimMaxAgeSteps)
+                {
+                    StaleClaimsExpired++;
+                    continue;
+                }
                 bool supported = ClaimMatchesCell(pc.ClaimedKind, cell);
                 if (supported)
                 {
@@ -172,6 +198,8 @@ namespace Sentience.CognitiveAI
             int maxUpdates = Budget.Unbounded ? visibleCells.Count : Budget.MaxBeliefUpdatesPerTick;
             int updatesApplied = 0;
             int contradictions = 0;
+            Evidence.ClaimMaxAgeSteps = Budget.ClaimMaxAgeSteps;
+            Evidence.PruneStaleClaims(step);
 
             foreach (var cp in visibleCells)
             {
@@ -182,7 +210,7 @@ namespace Sentience.CognitiveAI
                 }
 
                 var coord = new Coord(cp.X, cp.Y);
-                Evidence.VerifyAgainstObservation(cp);
+                Evidence.VerifyAgainstObservation(cp, step);
 
                 if (cp.SignClaim != null && !string.IsNullOrEmpty(cp.SignSource))
                     Evidence.RegisterClaim(cp.SignClaim, cp.SignSource, step);
@@ -215,12 +243,14 @@ namespace Sentience.CognitiveAI
                 }
                 else
                 {
+                    bool cellContradiction = false;
                     if (prev.TileType != cp.TileType || prev.GateOpen != cp.GateOpen || prev.Overlay != cp.Overlay)
                     {
                         BoundaryChanged = true;
                         if (PassableTiles.Contains(prev.TileType) &&
                             (cp.TileType == TileType.Wall || cp.TileType == TileType.Pit))
                         {
+                            cellContradiction = true;
                             contradictions++;
                             ContradictionsDetected++;
                         }
@@ -231,7 +261,7 @@ namespace Sentience.CognitiveAI
                     if (cp.SignClaim != null) prev.SignClaim = cp.SignClaim;
                     if (cp.SignSource != null) prev.SignSource = cp.SignSource;
                     prev.LastSeenStep = step;
-                    prev.Confidence = contradictions == 0 ? 1.0f : 0.7f;
+                    prev.Confidence = cellContradiction ? 0.7f : (prev.Confidence >= 0.99f ? 1.0f : Math.Min(1.0f, prev.Confidence + 0.15f));
                     prev.SourceType = SourceType.Direct;
                     if (cp.HazardDamage.HasValue)
                         prev.ObservedDamage = Math.Max(prev.ObservedDamage, cp.HazardDamage.Value);

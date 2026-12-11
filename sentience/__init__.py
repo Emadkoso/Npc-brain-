@@ -3,8 +3,10 @@
 from sentience.anti_stuck import AntiStuckMonitor
 from sentience.beliefs import BeliefStore, EvidenceTracker
 from sentience.brain import NPCBrain
+from sentience.scheduler import StaggeredScheduler
 from sentience.homeostasis import HomeostasisController, HomeostasisState
 from sentience.meta import MetaIntervention, MetaMonitor
+from sentience.native_bridge import NativeBatchRunner, NativeNPCBrain, is_native_available
 from sentience.navigator import Navigator, PlanResult
 from sentience.prediction import PredictionEngine
 from sentience.registry import ToolRegistry
@@ -24,10 +26,14 @@ from sentience.types import (
     WorldObservation,
 )
 
-__version__ = "1.0.1"
+__version__ = "1.2.0"
 
 __all__ = [
     "NPCBrain",
+    "NativeNPCBrain",
+    "NativeBatchRunner",
+    "is_native_available",
+    "StaggeredScheduler",
     "BeliefStore",
     "EvidenceTracker",
     "HomeostasisController",
