@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sentience-npc"
-version = "1.1.0"
-description = "A zero-dependency behavioral cognitive SDK for game NPCs: beliefs, deception detection, homeostasis, anti-stuck recovery, and adaptive prediction."
+version = "1.2.0"
+description = "A zero-dependency C++17 + Python behavioral cognitive SDK for game NPCs: beliefs, deception detection, homeostasis, anti-stuck recovery, and adaptive prediction."
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "Proprietary"}
@@ -37,7 +37,3 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["sentience"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]

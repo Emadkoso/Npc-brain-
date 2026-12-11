@@ -1,11 +1,11 @@
-# Limitations & Honest Scope (v1.1.0)
+# Limitations & Honest Scope (v1.2.0)
 
-1. **Python Throughput at Scale (1–1000 NPCs)**:
-   - Without `tracemalloc` instrumentation (100×100 grid, 50 ticks): `78.35 FPS` at 100 NPCs, `38.09 FPS` at 200 NPCs, and `13.94 FPS` at 500 NPCs.
-   - With `tracemalloc` heap profiling active (100 ticks): `1,757.57 FPS` (1 NPC), `148.17 FPS` (10 NPCs), `28.85 FPS` (50 NPCs), `14.38 FPS` (100 NPCs), `7.09 FPS` (200 NPCs), `2.76 FPS` (500 NPCs), and `1.38 FPS` (1000 NPCs).
-   - Pure Python is below 60 FPS for 200+ concurrent NPCs; native C# (Unity) or C++ execution is required for large-scale real-time action games.
-2. **StaggeredScheduler Scope**: `StaggeredScheduler` skips full `step()` only when an NPC has a valid cached A* path and no critical event occurs; during frontier-BFS exploration (no cached path), it falls back to full `step()`.
-3. **No Statistical Superiority Over Fair A*+Belief on Step Count**: In `DynamicFacilityEnv` (19×19, 40 seeds), both `sentience_full` and `astar_belief_only` achieved `100.0%` completion, while `sentience_full` took more steps (`100.05` vs `30.0`, `p = 0.0001`) because it refuses to trust unverified signs (`false_trust_rate = 0.0` vs `1.0` for `astar_belief_only`).
+1. **Python Marshaling Overhead vs. Native C++ Core**:
+   - In pure C++ (`NativeBatchRunner`), 1,000 concurrent NPCs run at **1,321.84 FPS** (`0.757 ms/frame`) in full `step` mode and **8,080.49 FPS** (`0.124 ms/frame`) with `step_cached_fast`.
+   - When driving 1,000–2,000 NPCs from Python loops (`E2E Py+C++`), Python `ctypes` observation-packing drops end-to-end throughput to **230–248 FPS** at 1,000 NPCs and **57.26 FPS** at 2,000 NPCs. Production games with 1,000+ NPCs should call `sentience_core` directly from C++/C# rather than per-tick Python loops.
+2. **ResourcePressure Partial Completion (33.3%)**:
+   - In `ResourcePressure` (24×24, starting energy `35.0`, lethal hazards `45.0`), `sentience_native` achieved `33.3%` completion (vs. `0.0%` for `astar_belief`, `behavior_tree`, and `goap`). On seeds where random walls blocked the narrow safe detour before energy depleted, the agent still ran out of energy.
+3. **Engine-Level Compilation Pending**:
+   - Unity (`SentienceNativeInterop.cs`, `SentienceNativeCrowdManager.cs`), Unreal Engine 5 (`SentienceUE5`), and Godot 4 (`SentienceGDExtension`) are `IMPLEMENTED BUT NOT FULLY VERIFIED` because Unity Editor, UnrealBuildTool, and Godot binaries are not installed in the Linux verification container. C ABI struct byte sizes (`32B` / `24B` / `48B` / `40B`) were verified programmatically.
 4. **Structured Signs Only**: Deception detection works strictly on structured `SignClaim(kind, x, y)` perceptions, not natural-language dialogue.
-5. **Unity & Godot Engine-Level Execution Pending**: Both `integrations/unity/SentienceDemo/` and `integrations/godot/SentienceDemo/` (plus their underlying packages/addons) are `IMPLEMENTED BUT NOT FULLY VERIFIED` because Unity Editor (`dotnet`/Unity) and Godot 4 binaries are absent from the Linux verification container.
-6. **Operational Telemetry Only**: `stress`, `confidence`, `uncertainty`, `meta_awareness (mu_t)`, and `self_model (sigma_t)` are strictly engineering control/telemetry variables, not claims of subjective experience.
+5. **Operational Telemetry Only**: `stress`, `confidence`, `uncertainty`, `meta_awareness`, and `self_model` are strictly engineering control/telemetry variables, not claims of subjective experience.
