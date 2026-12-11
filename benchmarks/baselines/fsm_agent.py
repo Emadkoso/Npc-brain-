@@ -1,4 +1,4 @@
-"""Baseline 3: Rule-Based FSM Agent (seek_goal, avoid_wall, wait)."""
+"""Baseline 3: Rule-Based FSM Agent (seek_goal, avoid_wall, replan, energy_check, wait)."""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ class FSMAgent:
 
     def step(self, obs: WorldObservation) -> NPCCommand:
         visible_map = {(c.x, c.y): c for c in obs.visible_cells}
-        if obs.last_action_event == "blocked":
-            self.state = "avoid_wall"
-        elif obs.energy < 2.0:
+        if obs.energy < 5.0:
             self.state = "wait"
+        elif obs.last_action_event == "blocked":
+            self.state = "replan"
         else:
             self.state = "seek_goal"
 
@@ -41,32 +41,40 @@ class FSMAgent:
                 algorithm_used="FSM",
             )
 
-        # Seek visible goal or key
-        for ttype in (TileType.GOAL.value, TileType.KEY.value):
+        # Seek visible cache (when low energy), key, or goal
+        priorities = [TileType.GOAL.value, TileType.KEY.value]
+        if obs.energy < 40.0:
+            priorities = [TileType.CACHE.value] + priorities
+
+        for ttype in priorities:
+            if ttype == TileType.KEY.value and obs.has_key:
+                continue
             cands = [(c.x, c.y) for c in obs.visible_cells if c.tile_type == ttype]
             if cands:
-                goal = cands[0]
+                goal = min(cands, key=lambda c: abs(c[0] - obs.position[0]) + abs(c[1] - obs.position[1]))
                 dx = 1 if goal[0] > obs.position[0] else (-1 if goal[0] < obs.position[0] else 0)
                 dy = 1 if goal[1] > obs.position[1] else (-1 if goal[1] < obs.position[1] else 0)
                 for d in ((dx, 0), (0, dy)):
                     if d != (0, 0):
                         nxt = (obs.position[0] + d[0], obs.position[1] + d[1])
                         c = visible_map.get(nxt)
-                        if c and c.tile_type not in (TileType.WALL.value, TileType.HAZARD.value):
+                        if c and c.tile_type not in (TileType.WALL.value, TileType.HAZARD.value, TileType.PIT.value):
+                            if c.tile_type == TileType.GATE.value and not c.gate_open:
+                                continue
                             self.last_dir = d
                             return NPCCommand(
                                 action=DELTA_TO_ACTION[d],
                                 target=nxt,
-                                intent_reason="fsm_seek_goal",
+                                intent_reason=f"fsm_seek_{ttype}",
                                 confidence=0.6,
                                 stress=0.1,
                                 is_escaping_stuck=False,
                                 algorithm_used="FSM",
                             )
 
-        # Avoid wall by rotating direction
+        # Replan / fallback: try all 4 directions rotating away from blocked dir
         dirs = [(1, 0), (0, 1), (-1, 0), (0, -1)]
-        if self.state == "avoid_wall":
+        if self.state == "replan":
             idx = dirs.index(self.last_dir) if self.last_dir in dirs else 0
             dirs = dirs[idx + 1 :] + dirs[: idx + 1]
 
@@ -74,6 +82,8 @@ class FSMAgent:
             nxt = (obs.position[0] + d[0], obs.position[1] + d[1])
             c = visible_map.get(nxt)
             if c and c.tile_type not in (TileType.WALL.value, TileType.PIT.value, TileType.HAZARD.value):
+                if c.tile_type == TileType.GATE.value and not c.gate_open:
+                    continue
                 self.last_dir = d
                 return NPCCommand(
                     action=DELTA_TO_ACTION[d],
