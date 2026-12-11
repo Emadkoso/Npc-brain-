@@ -24,6 +24,7 @@ from sentience.meta import MetaMonitor
 from sentience.navigator import Navigator
 from sentience.prediction import PredictionEngine
 from sentience.self_model import ScenarioStats, SelfModel
+from sentience.tii import TIIEngine
 from sentience.types import (
     ACTION_DELTAS,
     DELTA_TO_ACTION,
@@ -68,6 +69,7 @@ class NPCBrain:
         self.prediction = PredictionEngine(log_path=prediction_log_path, max_error_history=err_cap)
         self.self_model = SelfModel(max_prediction_outcomes=out_cap)
         self.meta = MetaMonitor()
+        self.tii = TIIEngine(seed=seed)
 
         self.decision_log_path = Path(decision_log_path) if decision_log_path else None
         if self.decision_log_path is not None:
@@ -96,6 +98,7 @@ class NPCBrain:
         self.anti_stuck = AntiStuckMonitor()
         self.prediction.reset_episode()
         self.meta.reset_episode()
+        self.tii.reset_episode()
         self.demoted_goals.clear()
         self.last_energy = max_energy
         self.last_target = None
@@ -652,6 +655,40 @@ class NPCBrain:
                     + "\n"
                 )
 
+        if obs.active_goal is not None:
+            self.tii.set_goal(
+                str(obs.active_goal),
+                {
+                    "position": list(obs.position),
+                    "energy": obs.energy,
+                    "step": obs.step,
+                    "scenario": obs.scenario_name,
+                },
+            )
+        self.tii.observe(
+            "npc-current-position",
+            {
+                "position": list(obs.position),
+                "energy": obs.energy,
+                "action": cmd.action.value,
+                "intent_reason": cmd.intent_reason,
+                "confidence": cmd.confidence,
+            },
+            source="world_observation",
+            evidence_level="verified_fact" if obs.visible_cells else "source_reported",
+            confidence=cmd.confidence,
+            node_type="Observation",
+            event_time=float(obs.step),
+        )
+        self.tii.make_decision(
+            goal=str(obs.active_goal) if obs.active_goal is not None else "maintain state",
+            alternatives=[{"action": cmd.action.value}],
+            chosen_option=cmd.action.value,
+            reasons=[cmd.intent_reason, cmd.subgoal],
+            constraints={"energy": obs.energy, "max_energy": obs.max_energy},
+            reversible=True,
+        )
+
         return cmd
 
     def finalize_episode(self, scenario: str, success: bool, steps: int) -> None:
@@ -665,6 +702,16 @@ class NPCBrain:
             deceptions_encountered=self.beliefs.evidence.deceptions_encountered,
             false_trust=self._episode_false_trust,
         )
+        self.tii.observe(
+            f"episode-{scenario}",
+            {"success": success, "steps": steps},
+            source="episode_result",
+            evidence_level="verified_fact",
+            confidence=1.0,
+            node_type="Event",
+            event_time=float(steps),
+        )
+        self.tii.consolidate()
 
     def memory_footprint_kb(self) -> float:
         pending_count = sum(len(v) for v in self.beliefs.evidence.pending_claims.values())
@@ -712,6 +759,7 @@ class NPCBrain:
                 "untrusted_sources": sorted(untrusted),
                 "last_tick_time_ms": round(self.last_tick_time_ms, 4),
                 "memory_footprint_kb": self.memory_footprint_kb(),
+                "tii": self.tii.self_evaluate(),
             }
 
     def to_dict(self) -> Dict[str, Any]:
@@ -808,6 +856,7 @@ class NPCBrain:
                 "last_energy": self.last_energy,
                 "last_target": list(self.last_target) if self.last_target else None,
                 "total_ticks": self.total_ticks,
+                "tii": self.tii.to_dict(),
             }
 
     @classmethod
@@ -830,6 +879,9 @@ class NPCBrain:
         hs.uncertainty = float(h_raw.get("uncertainty", 0.5))
         hs.memory_pressure = float(h_raw.get("memory_pressure", 0.0))
         hs.goal_progress = float(h_raw.get("goal_progress", 0.0))
+        tii_raw = data.get("tii")
+        if tii_raw:
+            brain.tii = TIIEngine.from_dict(tii_raw)
 
         for c_raw in data.get("cells", []):
             coord = (int(c_raw["coord"][0]), int(c_raw["coord"][1]))
