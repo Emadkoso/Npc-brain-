@@ -15,6 +15,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+      - name: Build native core
+        run: make -C native
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
@@ -37,3 +39,14 @@ jobs:
         run: |
           python -c "import tomllib; d=tomllib.load(open('pyproject.toml','rb')); assert d['project']['version']=='1.1.0'" || true
           sh -n run_full_benchmark.sh
+
+  portable-unity-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Build and test portable Unity core
+        run: dotnet run --project integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework net11.0

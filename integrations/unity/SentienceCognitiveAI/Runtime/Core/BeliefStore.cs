@@ -236,7 +236,8 @@ namespace Sentience.CognitiveAI
                     if (cp.TileType == TileType.Wall ||
                         cp.TileType == TileType.Gate ||
                         cp.TileType == TileType.Door ||
-                        cp.Overlay == OverlayType.Trap)
+                        cp.TileType == TileType.Hazard ||
+                        cp.Overlay != OverlayType.None)
                     {
                         BoundaryChanged = true;
                     }

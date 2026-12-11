@@ -127,7 +127,9 @@ void BeliefStore::update_from_observation(
             cell.confidence = 1.0f;
             cell.observed_damage = cp.hazard_damage > 0.0f ? cp.hazard_damage : 0.0f;
             if (cp.tile_type == SENTIENCE_TILE_WALL || cp.tile_type == SENTIENCE_TILE_DOOR ||
-                cp.tile_type == SENTIENCE_TILE_GATE || cp.tile_type == SENTIENCE_TILE_PIT) {
+                cp.tile_type == SENTIENCE_TILE_GATE || cp.tile_type == SENTIENCE_TILE_PIT ||
+                cp.tile_type == SENTIENCE_TILE_HAZARD ||
+                cp.overlay != SENTIENCE_OVERLAY_NONE) {
                 boundary_changed = true;
             }
         } else {
@@ -372,6 +374,7 @@ Navigator::Navigator(const SentienceBudgetConfig& budget) : budget_(budget) {
 
 void Navigator::reset_episode() noexcept {
     cached_path.clear();
+    cached_path_index = 0;
     has_cached_goal = false;
     last_plan_step = -999;
     replans_per_episode = 0;
@@ -446,6 +449,7 @@ float Navigator::cell_cost(
 
 void Navigator::reconstruct_path(uint64_t start_key, uint64_t end_key) {
     cached_path.clear();
+    cached_path_index = 0;
     uint64_t curr = end_key;
     int guard = 0;
     while (guard++ < 4096) {
@@ -467,21 +471,40 @@ bool Navigator::try_cached_fast(
     bool has_key,
     const AntiStuckMonitor& anti_stuck,
     int32_t& out_next_x, int32_t& out_next_y
-) const noexcept {
+) noexcept {
     if (beliefs.boundary_changed || cached_path.size() < 2) return false;
-    for (size_t i = 0; i + 1 < cached_path.size(); ++i) {
-        if (cached_path[i].x == pos_x && cached_path[i].y == pos_y) {
-            int32_t nx = cached_path[i + 1].x;
-            int32_t ny = cached_path[i + 1].y;
-            if (beliefs.is_passable(nx, ny, has_key) && !anti_stuck.is_blacklisted(nx, ny, step)) {
-                out_next_x = nx;
-                out_next_y = ny;
-                return true;
+    bool located = cached_path_index < cached_path.size() &&
+                   cached_path[cached_path_index].x == pos_x &&
+                   cached_path[cached_path_index].y == pos_y;
+    if (cached_path_index >= cached_path.size() ||
+        cached_path[cached_path_index].x != pos_x ||
+        cached_path[cached_path_index].y != pos_y) {
+        if (cached_path_index + 1 < cached_path.size() &&
+            cached_path[cached_path_index + 1].x == pos_x &&
+            cached_path[cached_path_index + 1].y == pos_y) {
+            ++cached_path_index;
+            located = true;
+        } else {
+            for (size_t i = 0; i < cached_path.size(); ++i) {
+                if (cached_path[i].x == pos_x && cached_path[i].y == pos_y) {
+                    cached_path_index = i;
+                    located = true;
+                    break;
+                }
             }
-            return false;
         }
     }
-    return false;
+    if (!located) return false;
+    if (cached_path_index + 1 >= cached_path.size()) return false;
+
+    int32_t nx = cached_path[cached_path_index + 1].x;
+    int32_t ny = cached_path[cached_path_index + 1].y;
+    if (!beliefs.is_passable(nx, ny, has_key) || anti_stuck.is_blacklisted(nx, ny, step)) {
+        return false;
+    }
+    out_next_x = nx;
+    out_next_y = ny;
+    return true;
 }
 
 Navigator::PlanOutput Navigator::plan(
@@ -693,6 +716,7 @@ void BrainInstance::reset_episode(float max_energy, uint8_t preserve_sources) {
     homeostasis_.reset(max_energy);
     anti_stuck_.reset();
     navigator_.reset_episode();
+    max_hazard_damage_observed_ = 5.0f;
     last_pred_.valid = false;
     false_trust_count_ = 0;
     last_energy_ = max_energy;
@@ -744,6 +768,56 @@ void BrainInstance::record_prediction(int32_t step, uint8_t action, int32_t px, 
 void BrainInstance::step_cached_fast(const SentienceObservationInput& obs, SentienceCommandOutput& out_cmd) {
     auto t0 = std::chrono::steady_clock::now();
     int32_t nx = 0, ny = 0;
+    const float energy = std::isfinite(obs.energy) ? std::max(0.0f, obs.energy) : 0.0f;
+    const float energy_ratio = homeostasis_.max_energy > 0.0f
+                                   ? energy / homeostasis_.max_energy
+                                   : 0.0f;
+    bool has_known_cache = false;
+    if (energy_ratio < 0.7f) {
+        beliefs_.cells.for_each([&](uint64_t, const BeliefCell& cell) {
+            if (cell.tile_type == SENTIENCE_TILE_CACHE &&
+                (cell.x != obs.pos_x || cell.y != obs.pos_y)) {
+                has_known_cache = true;
+            }
+        });
+    }
+    bool observation_changed = obs.goal_reached != 0 ||
+                               (obs.last_action_event != SENTIENCE_EVENT_NONE &&
+                                obs.last_action_event != SENTIENCE_EVENT_MOVED) ||
+                               (obs.has_goal == 0 && navigator_.has_cached_goal) ||
+                               (obs.has_goal != 0 &&
+                                (!navigator_.has_cached_goal ||
+                                 navigator_.cached_goal_x != obs.goal_x ||
+                                 navigator_.cached_goal_y != obs.goal_y)) ||
+                               energy <= max_hazard_damage_observed_;
+    if (obs.visible_cells && obs.visible_cell_count > 0) {
+        for (int32_t i = 0; i < obs.visible_cell_count && !observation_changed; ++i) {
+            const SentienceCellInput& cell = obs.visible_cells[i];
+            const BeliefCell* known = beliefs_.get(cell.x, cell.y);
+            if (!known) {
+                observation_changed =
+                    cell.tile_type == SENTIENCE_TILE_WALL ||
+                    cell.tile_type == SENTIENCE_TILE_HAZARD ||
+                    cell.tile_type == SENTIENCE_TILE_DOOR ||
+                    cell.tile_type == SENTIENCE_TILE_GATE ||
+                    cell.tile_type == SENTIENCE_TILE_PIT ||
+                    cell.tile_type == SENTIENCE_TILE_CACHE ||
+                    cell.overlay != SENTIENCE_OVERLAY_NONE;
+            } else {
+                observation_changed =
+                    known->tile_type != cell.tile_type ||
+                    known->overlay != cell.overlay ||
+                    known->gate_open != cell.gate_open ||
+                    known->relay_active != cell.relay_active ||
+                    (cell.hazard_damage > 0.0f &&
+                     cell.hazard_damage != known->observed_damage);
+            }
+        }
+    }
+    if (has_known_cache || observation_changed) {
+        step(obs, out_cmd);
+        return;
+    }
     if (navigator_.try_cached_fast(obs.pos_x, obs.pos_y, beliefs_, obs.step, obs.has_key != 0, anti_stuck_, nx, ny)) {
         ++total_ticks_;
         auto t1 = std::chrono::steady_clock::now();
@@ -799,6 +873,13 @@ void BrainInstance::step(const SentienceObservationInput& obs, SentienceCommandO
     /* 2. Belief Update */
     int32_t contradictions = 0, source_contradictions = 0;
     if (obs.visible_cells && obs.visible_cell_count > 0) {
+        for (int32_t i = 0; i < obs.visible_cell_count; ++i) {
+            const SentienceCellInput& cell = obs.visible_cells[i];
+            if (cell.tile_type == SENTIENCE_TILE_HAZARD && cell.hazard_damage > 0.0f) {
+                max_hazard_damage_observed_ =
+                    std::max(max_hazard_damage_observed_, cell.hazard_damage);
+            }
+        }
         beliefs_.update_from_observation(obs.step, obs.visible_cells, obs.visible_cell_count,
                                          &contradictions, &source_contradictions);
     }
@@ -855,13 +936,46 @@ void BrainInstance::step(const SentienceObservationInput& obs, SentienceCommandO
             action = delta_to_action(target_x - obs.pos_x, target_y - obs.pos_y);
         }
     } else {
-        float h_mult = homeostasis_.hazard_multiplier(5.0f);
+        float h_mult = homeostasis_.hazard_multiplier(max_hazard_damage_observed_);
         Navigator::PlanOutput plan_res;
+        target_x = obs.goal_x;
+        target_y = obs.goal_y;
+        bool targeting_cache = false;
+        const float energy_ratio = homeostasis_.max_energy > 0.0f
+                                       ? energy / homeostasis_.max_energy
+                                       : 0.0f;
+        if (obs.has_goal && energy_ratio < 0.7f) {
+            int32_t nearest_distance = INT32_MAX;
+            beliefs_.cells.for_each([&](uint64_t, const BeliefCell& cell) {
+                if (cell.tile_type != SENTIENCE_TILE_CACHE ||
+                    (cell.x == obs.pos_x && cell.y == obs.pos_y)) {
+                    return;
+                }
+                const int32_t distance = std::abs(cell.x - obs.pos_x) +
+                                         std::abs(cell.y - obs.pos_y);
+                if (distance < nearest_distance) {
+                    nearest_distance = distance;
+                    target_x = cell.x;
+                    target_y = cell.y;
+                    targeting_cache = true;
+                }
+            });
+        }
+
         if (obs.has_goal) {
             plan_res = navigator_.plan(
-                obs.pos_x, obs.pos_y, obs.goal_x, obs.goal_y,
+                obs.pos_x, obs.pos_y, target_x, target_y,
                 beliefs_, obs.step, obs.has_key != 0, h_mult, anti_stuck_,
                 contradictions > 0
+            );
+        }
+        if (targeting_cache && !plan_res.has_next) {
+            target_x = obs.goal_x;
+            target_y = obs.goal_y;
+            plan_res = navigator_.plan(
+                obs.pos_x, obs.pos_y, target_x, target_y,
+                beliefs_, obs.step, obs.has_key != 0, h_mult, anti_stuck_,
+                true
             );
         }
         if (!plan_res.has_next) {

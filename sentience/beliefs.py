@@ -203,6 +203,7 @@ class BeliefStore:
         TileType.CACHE.value,
         TileType.GOAL.value,
         TileType.RELAY.value,
+        TileType.HAZARD.value,
     )
 
     def __init__(self, budget: Optional[BudgetConfig] = None) -> None:
@@ -304,7 +305,10 @@ class BeliefStore:
                     relay_active=cp.relay_active,
                 )
                 self._update_special_index(coord, None, cp.tile_type)
-                if cp.tile_type in (_WALL_V, _GATE_V, _DOOR_V) or cp.overlay == "trap":
+                if (
+                    cp.tile_type in (_WALL_V, _GATE_V, _DOOR_V, TileType.HAZARD.value)
+                    or cp.overlay in ("crack", "fire", "trap")
+                ):
                     self.boundary_changed = True
             else:
                 # Per-cell contradiction tracking (prevents cross-cell confidence contamination)

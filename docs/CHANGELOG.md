@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **[RESOURCE SAFETY]** Native planning now replans when newly observed hazards or overlays change route costs, uses observed hazard damage for lethal-risk weighting, redirects low-energy NPCs toward known caches, and avoids stale cached continuations when observations reveal critical changes.
+- **[NATIVE PERFORMANCE]** Cached native paths now use a movement cursor instead of scanning from the start on each fast step. The bundled Unity x86_64 library was rebuilt from the corrected core.
+- **[UNITY VALIDATION]** Added a portable `.NET Standard 2.1` compile target and runnable C# regression checks for cache diversion and hazard-driven replanning; Unity Editor integration remains unverified.
+- **[BENCHMARK QUALITY]** The resource-pressure map generator now protects the intended safe crossing from random-wall placement, and the 1,000-NPC scale harness advances each NPC using its prior command. The native agent completed all 30 deterministic resource seeds after the map correction; historic results used maps that could accidentally seal the crossing.
+- **[TESTS]** Added regression checks for cached-route diversion to energy caches, map-generation invariants, and resource-pressure completion.
+
 ## v1.2.0 (2026-12-12) — AAA Native C++17 Core, Engine Plugins & Stress Suite
 - **[NATIVE CORE] `native/include/sentience_c_api.h`, `native/src/sentience_core.{hpp,cpp}`**: Zero-dependency C++17 cognitive core behind a pure C99 ABI (`libsentience_core.so`, 58 KB) with flat open-addressing `FlatCoordMap<BeliefCell>`, generation-stamped zero-alloc A*/BFS `Navigator` pools, deterministic `SplitMix64` PRNG, `lite_mode` for background crowd NPCs, and microsecond `sentience_brain_step_batch_sliced` time-slicing.
 - **[PYTHON BINDINGS] `sentience/native_bridge.py`**: Zero-dependency `ctypes` bindings (`NativeNPCBrain`, `NativeBatchRunner`, `is_native_available()`) achieving **1,321.84 FPS** (`0.757 ms/frame`) for 1,000 NPCs in full `step` mode, **8,080.49 FPS** (`0.124 ms/frame`) with `step_cached_fast`, and **2,089.58 FPS** (`0.479 ms/frame`) for 2,000 NPCs on a single CPU thread.

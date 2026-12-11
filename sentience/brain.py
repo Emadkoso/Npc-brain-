@@ -159,6 +159,59 @@ class NPCBrain:
         with self._lock:
             obs = self._sanitize_observation(obs)
             t0 = time.perf_counter()
+            critical_event = (
+                obs.goal_reached
+                or obs.last_action_event not in ("none", "moved")
+                or obs.active_goal != self.navigator.cached_goal
+            )
+            observed_cache = False
+            for cell in obs.visible_cells:
+                coord = (cell.x, cell.y)
+                known = self.beliefs.get(coord)
+                if cell.tile_type == TileType.CACHE.value:
+                    observed_cache = True
+                if known is None:
+                    if (
+                        cell.tile_type
+                        in (
+                            TileType.WALL.value,
+                            TileType.HAZARD.value,
+                            TileType.DOOR.value,
+                            TileType.GATE.value,
+                            TileType.PIT.value,
+                            TileType.CACHE.value,
+                        )
+                        or cell.overlay is not None
+                    ):
+                        critical_event = True
+                elif (
+                    known.tile_type != cell.tile_type
+                    or known.overlay != cell.overlay
+                    or known.gate_open != cell.gate_open
+                    or known.relay_active != cell.relay_active
+                    or (
+                        cell.hazard_damage is not None
+                        and cell.hazard_damage != known.observed_damage
+                    )
+                ):
+                    critical_event = True
+
+            max_hazard_damage = self.prediction.learned_hazard_cost
+            for coord in self.beliefs.special_coords[TileType.HAZARD.value]:
+                cell = self.beliefs.cells.get(coord)
+                if cell is not None:
+                    max_hazard_damage = max(max_hazard_damage, cell.observed_damage)
+            low_energy = self.homeostasis.state.max_energy > 0.0 and (
+                obs.energy / self.homeostasis.state.max_energy < 0.7
+            )
+            known_cache = bool(self.beliefs.special_coords[TileType.CACHE.value])
+            if (
+                critical_event
+                or obs.energy <= max_hazard_damage
+                or (low_energy and (observed_cache or known_cache))
+            ):
+                return self._step_unlocked(obs)
+
             idx = self.navigator._cached_index.get(obs.position)
             path = self.navigator.cached_path
             if (
@@ -259,9 +312,10 @@ class NPCBrain:
 
         # Check documented hazard damage
         hazard_dmg = self.prediction.learned_hazard_cost
-        if target_coord is not None and (tc := self.beliefs.get(target_coord)) is not None:
-            if tc.observed_damage > 0:
-                hazard_dmg = max(hazard_dmg, tc.observed_damage)
+        for coord in self.beliefs.special_coords[TileType.HAZARD.value]:
+            cell = self.beliefs.cells.get(coord)
+            if cell is not None:
+                hazard_dmg = max(hazard_dmg, cell.observed_damage)
         hazard_mult = self.homeostasis.hazard_multiplier(
             documented_hazard_damage=hazard_dmg if self.homeostasis.state.energy <= hazard_dmg else 0.0
         )

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net11.0</TargetFrameworks>
+    <OutputType Condition="'$(TargetFramework)' == 'net11.0'">Exe</OutputType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../SentienceCognitiveAI/Runtime/Core/*.cs" />
+    <Compile Include="../SentienceCognitiveAI/Runtime/Native/SentienceNativeInterop.cs" />
+    <Compile Include="Program.cs" Condition="'$(TargetFramework)' == 'net11.0'" />
+  </ItemGroup>
+</Project>

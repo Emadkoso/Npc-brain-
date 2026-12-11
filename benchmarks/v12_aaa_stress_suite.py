@@ -98,7 +98,9 @@ def _build_resource_pressure(seed: int) -> SimWorld:
     caches = {(6, 18), (16, 5)}
     for _ in range(18):
         wx, wy = rng.randint(2, w - 3), rng.randint(2, h - 3)
-        if (wx, wy) not in ((2, 12), (21, 12)) and (wx, wy) not in caches and (wx, wy) not in hazards:
+        if (wx, wy) not in (
+            (2, 12), (21, 12), (11, 4), (12, 4), (13, 4),
+        ) and (wx, wy) not in caches and (wx, wy) not in hazards:
             walls.add((wx, wy))
     return SimWorld(
         width=w, height=h, start=(2, 12), goal=(21, 12),
@@ -443,11 +445,24 @@ def main() -> None:
             runner.observations[i].goal_y = 15
             runner.observations[i].pos_x = 0
             runner.observations[i].pos_y = 0
+            runner.observations[i].energy = 100.0
+            runner.observations[i].max_energy = 100.0
             runner.observations[i].step = 1
-        runner.step_all(use_cached_fast=True)
-        t0 = time.perf_counter()
-        for _ in range(100):
+
+        def advance_batch(tick: int) -> None:
+            for i in range(1000):
+                obs = runner.observations[i]
+                obs.step = tick
+                cmd = runner.commands[i]
+                if cmd.has_target:
+                    obs.pos_x = cmd.target_x
+                    obs.pos_y = cmd.target_y
             runner.step_all(use_cached_fast=True)
+
+        advance_batch(1)
+        t0 = time.perf_counter()
+        for tick in range(2, 102):
+            advance_batch(tick)
         elapsed = time.perf_counter() - t0
         print(f"  lite_mode={str(lite):5s} | 100 ticks x 1000 NPCs -> {100.0 / elapsed:8.2f} FPS ({(elapsed / 100.0) * 1000.0:6.3f} ms/frame)")
 
