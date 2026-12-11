@@ -18,3 +18,8 @@ Append-only engineering & experimental log.
   - 100 NPCs: `78.35 FPS` (`p50=0.0699ms`, `mem=91.34 KB/NPC`)
   - 200 NPCs: `38.09 FPS` (`p50=0.0723ms`, `p99=0.0883ms`, `mem=91.56 KB/NPC`) — improved from `14.91 FPS` pre-upgrade
   - 500 NPCs: `13.94 FPS` (`p50=0.0774ms`, `mem=88.64 KB/NPC`)
+
+## v1.1.0 Real-Game Validation (2026-12-11)
+- **Pytest Suite**: 51/51 passed (`tests/test_v11_architecture.py` added).
+- **Dynamic Facility Experiment (19x19, 40 seeds, 7 baselines)**: `sentience_full` `100.0%` completion (`0.0` false trust rate, `0.0707 ms` p50 latency) vs `astar_belief_only` `100.0%` (`1.0` false trust rate, `30.0` mean steps vs `100.05` cautious exploration).
+- **Scalability (1..1000 NPCs with `tracemalloc` + `VmRSS`)**: 100,000 ticks on 1 NPC showed `0.0 KB` RSS growth between ticks 10,000 and 100,000.

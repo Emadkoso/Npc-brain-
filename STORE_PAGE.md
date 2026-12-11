@@ -37,4 +37,4 @@ Debug.Log($"{cmd.Action} -> {cmd.Target} ({cmd.IntentReason}, conf={cmd.Confiden
 ---
 
 ## Changelog
-- **v1.0.2 (2026-12-11)**: Native Unity UPM package (`.NET Standard 2.1` core + `SentienceAgent` + `SentienceConfig` + Gizmos), native Godot 4.3+ addon (`addons/sentience_ai/` + `SentienceAgent2D`), Commercial Proprietary License, and audited benchmark suite (`46/46` tests passing).
+- **v1.1.0 (2026-12-11)**: Native Unity UPM package (`.NET Standard 2.1` core + `SentienceAgent` + `SentienceConfig` + Gizmos), native Godot 4.3+ addon (`addons/sentience_ai/` + `SentienceAgent2D`), Commercial Proprietary License, and audited benchmark suite (`51/51` tests passing).

@@ -1,0 +1,14 @@
+; Engine configuration file.
+; Best edited using the Godot 4.3+ Editor UI.
+
+config_version=5
+
+[application]
+
+config/name="SENTIENCE v1.1 Godot Demo"
+run/main_scene="res://scenes/SentienceDemo.tscn"
+config/features=PackedStringArray("4.3", "Forward Plus")
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/sentience_ai/plugin.cfg")

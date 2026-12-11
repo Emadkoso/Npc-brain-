@@ -218,9 +218,11 @@ class Navigator:
         has_key: bool = False,
         anti_stuck: Optional[AntiStuckMonitor] = None,
         step: int = 0,
-        max_nodes: int = 120,
+        max_nodes: Optional[int] = None,
     ) -> PlanResult:
-        """BFS to nearest unvisited/unknown frontier cell."""
+        """BFS to nearest unvisited/unknown frontier cell within node budget."""
+        if max_nodes is None:
+            max_nodes = 10_000_000 if self.budget.unbounded else self.budget.max_nodes_expanded_per_tick
         q: Deque[Coord] = deque([start])
         came_from: Dict[Coord, Coord] = {}
         visited: Set[Coord] = {start}

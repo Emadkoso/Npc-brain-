@@ -3,6 +3,7 @@
 from sentience.anti_stuck import AntiStuckMonitor
 from sentience.beliefs import BeliefStore, EvidenceTracker
 from sentience.brain import NPCBrain
+from sentience.scheduler import StaggeredScheduler
 from sentience.homeostasis import HomeostasisController, HomeostasisState
 from sentience.meta import MetaIntervention, MetaMonitor
 from sentience.navigator import Navigator, PlanResult
@@ -28,6 +29,7 @@ __version__ = "1.0.1"
 
 __all__ = [
     "NPCBrain",
+    "StaggeredScheduler",
     "BeliefStore",
     "EvidenceTracker",
     "HomeostasisController",

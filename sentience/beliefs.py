@@ -339,7 +339,8 @@ class BeliefStore:
 
         # Enforce max_belief_size cap
         if not self.budget.unbounded and len(self.cells) > self.budget.max_belief_size:
-            self.consolidate(goal=None, keep_ratio=0.9)
+            target_ratio = min(0.9, self.budget.max_belief_size / float(len(self.cells)))
+            self.consolidate(goal=None, keep_ratio=target_ratio)
 
         return {
             "updates_applied": updates_applied,

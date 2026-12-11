@@ -7,27 +7,33 @@ RECEIVE -> UNDERSTAND -> BELIEVE -> PLAN -> EXECUTE -> OBSERVE -> DETECT ERROR -
 from __future__ import annotations
 
 import json
+import math
 import random
 import sys
+import threading
 import time
 from collections import deque
+from contextlib import nullcontext
 from pathlib import Path
-from typing import Deque, List, Optional, Set, Tuple
+from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 
 from sentience.anti_stuck import AntiStuckMonitor
-from sentience.beliefs import BeliefStore
+from sentience.beliefs import BeliefStore, PendingClaim
 from sentience.homeostasis import HomeostasisController
 from sentience.meta import MetaMonitor
 from sentience.navigator import Navigator
 from sentience.prediction import PredictionEngine
-from sentience.self_model import SelfModel
+from sentience.self_model import ScenarioStats, SelfModel
 from sentience.types import (
     ACTION_DELTAS,
     DELTA_TO_ACTION,
     ActionType,
+    BeliefCell,
     BudgetConfig,
     Coord,
     NPCCommand,
+    SignClaim,
+    SourceTrust,
     TileType,
     WorldObservation,
 )
@@ -44,11 +50,14 @@ class NPCBrain:
         decision_log_path: Optional[str] = None,
         prediction_log_path: Optional[str] = None,
         persist_trust: bool = True,
+        thread_safe: bool = False,
     ) -> None:
         self.rng = random.Random(seed)
         self.seed = seed
         self.budget = budget or BudgetConfig()
         self.persist_trust = persist_trust
+        self.thread_safe = thread_safe
+        self._lock = threading.RLock() if thread_safe else nullcontext()
 
         self.beliefs = BeliefStore(self.budget)
         self.homeostasis = HomeostasisController(max_energy=max_energy)
@@ -120,7 +129,63 @@ class NPCBrain:
             return 1.0
         return max(0.0, min(1.0, 1.0 - (local_known / float(local_total))))
 
+    def _sanitize_observation(self, obs: WorldObservation) -> WorldObservation:
+        energy = obs.energy if (isinstance(obs.energy, (int, float)) and math.isfinite(obs.energy)) else 0.0
+        max_e = obs.max_energy if (isinstance(obs.max_energy, (int, float)) and math.isfinite(obs.max_energy) and obs.max_energy > 0.0) else 100.0
+        dmg = obs.last_damage if (isinstance(obs.last_damage, (int, float)) and math.isfinite(obs.last_damage) and obs.last_damage >= 0.0) else 0.0
+        pos = (int(obs.position[0]), int(obs.position[1]))
+        vis = obs.visible_cells if obs.visible_cells is not None else []
+        goal = (int(obs.active_goal[0]), int(obs.active_goal[1])) if obs.active_goal is not None else None
+        return WorldObservation(
+            step=int(obs.step),
+            position=pos,
+            energy=max(0.0, energy),
+            max_energy=max_e,
+            visible_cells=vis,
+            last_action_event=str(obs.last_action_event or "none"),
+            last_damage=dmg,
+            active_goal=goal,
+            has_key=bool(obs.has_key),
+            goal_reached=bool(obs.goal_reached),
+            scenario_name=str(obs.scenario_name or "default"),
+        )
+
     def step(self, obs: WorldObservation) -> NPCCommand:
+        with self._lock:
+            return self._step_unlocked(self._sanitize_observation(obs))
+
+    def step_cached_fast(self, obs: WorldObservation) -> NPCCommand:
+        """Fast-path continuation for StaggeredScheduler when cached path is valid."""
+        with self._lock:
+            obs = self._sanitize_observation(obs)
+            t0 = time.perf_counter()
+            idx = self.navigator._cached_index.get(obs.position)
+            path = self.navigator.cached_path
+            if (
+                path is not None
+                and idx is not None
+                and idx + 1 < len(path)
+                and not self.beliefs.boundary_changed
+                and self.beliefs.is_passable(path[idx + 1], has_key=obs.has_key)
+                and not self.anti_stuck.is_blacklisted(path[idx + 1], obs.step)
+            ):
+                next_pos = path[idx + 1]
+                action = DELTA_TO_ACTION.get((next_pos[0] - obs.position[0], next_pos[1] - obs.position[1]), ActionType.WAIT)
+                return self._build_command(
+                    action=action,
+                    target=next_pos,
+                    intent_reason="cached_staggered_step",
+                    is_escaping=False,
+                    algorithm="A*_CACHED",
+                    nodes_expanded=0,
+                    subgoal="cached",
+                    info_loss=False,
+                    t0=t0,
+                    obs=obs,
+                )
+            return self._step_unlocked(obs)
+
+    def _step_unlocked(self, obs: WorldObservation) -> NPCCommand:
         t0 = time.perf_counter()
 
         # 1. RECEIVE & OBSERVE: Evaluate previous prediction against current observation
@@ -572,3 +637,213 @@ class NPCBrain:
             + cached_len * 32
         )
         return round(total_bytes / 1024.0, 3)
+
+    def get_debug_snapshot(self) -> Dict[str, Any]:
+        """Return a developer-friendly snapshot of the NPC's cognitive state."""
+        with self._lock:
+            trusted = [s.source_id for s in self.beliefs.evidence.sources.values() if s.trust_score >= 0.45]
+            untrusted = [s.source_id for s in self.beliefs.evidence.sources.values() if s.trust_score < 0.25]
+            return {
+                "total_ticks": self.total_ticks,
+                "belief_count": len(self.beliefs.cells),
+                "pending_claims": sum(len(v) for v in self.beliefs.evidence.pending_claims.values()),
+                "demoted_goals": [list(c) for c in sorted(self.demoted_goals)],
+                "energy": round(self.homeostasis.state.energy, 3),
+                "stress": round(self.homeostasis.state.stress, 4),
+                "confidence": round(self.homeostasis.state.confidence, 4),
+                "uncertainty": round(self.homeostasis.state.uncertainty, 4),
+                "learned_hazard_cost": self.prediction.learned_hazard_cost,
+                "learned_crack_cost": self.prediction.learned_crack_cost,
+                "trusted_sources": sorted(trusted),
+                "untrusted_sources": sorted(untrusted),
+                "last_tick_time_ms": round(self.last_tick_time_ms, 4),
+                "memory_footprint_kb": self.memory_footprint_kb(),
+            }
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialize full cognitive state to a JSON-compatible dictionary."""
+        with self._lock:
+            return {
+                "version": "1.1.0",
+                "seed": self.seed,
+                "persist_trust": self.persist_trust,
+                "thread_safe": self.thread_safe,
+                "budget": {
+                    "max_nodes_expanded_per_tick": self.budget.max_nodes_expanded_per_tick,
+                    "max_belief_updates_per_tick": self.budget.max_belief_updates_per_tick,
+                    "max_belief_size": self.budget.max_belief_size,
+                    "re_plan_interval": self.budget.re_plan_interval,
+                    "unbounded": self.budget.unbounded,
+                    "max_tick_history": self.budget.max_tick_history,
+                    "max_error_history": self.budget.max_error_history,
+                    "max_prediction_outcomes": self.budget.max_prediction_outcomes,
+                    "max_pending_claims": self.budget.max_pending_claims,
+                    "claim_max_age_steps": self.budget.claim_max_age_steps,
+                    "local_uncertainty_radius": self.budget.local_uncertainty_radius,
+                },
+                "homeostasis": {
+                    "energy": self.homeostasis.state.energy,
+                    "max_energy": self.homeostasis.state.max_energy,
+                    "stress": self.homeostasis.state.stress,
+                    "confidence": self.homeostasis.state.confidence,
+                    "uncertainty": self.homeostasis.state.uncertainty,
+                    "memory_pressure": self.homeostasis.state.memory_pressure,
+                    "goal_progress": self.homeostasis.state.goal_progress,
+                },
+                "cells": [
+                    {
+                        "coord": [c[0], c[1]],
+                        "tile_type": b.tile_type,
+                        "overlay": b.overlay,
+                        "sign_claim": {"kind": b.sign_claim.kind, "x": b.sign_claim.x, "y": b.sign_claim.y} if b.sign_claim else None,
+                        "sign_source": b.sign_source,
+                        "first_seen_step": b.first_seen_step,
+                        "last_seen_step": b.last_seen_step,
+                        "confidence": b.confidence,
+                        "source_type": b.source_type,
+                        "observed_damage": b.observed_damage,
+                        "gate_open": b.gate_open,
+                        "relay_active": b.relay_active,
+                    }
+                    for c, b in self.beliefs.cells.items()
+                ],
+                "sources": {
+                    sid: {
+                        "trust_score": st.trust_score,
+                        "claims_made": st.claims_made,
+                        "claims_supported": st.claims_supported,
+                        "claims_contradicted": st.claims_contradicted,
+                    }
+                    for sid, st in self.beliefs.evidence.sources.items()
+                },
+                "pending_claims": [
+                    {
+                        "coord": [pc.coord[0], pc.coord[1]],
+                        "claimed_kind": pc.claimed_kind,
+                        "source_id": pc.source_id,
+                        "step_received": pc.step_received,
+                    }
+                    for clist in self.beliefs.evidence.pending_claims.values()
+                    for pc in clist
+                ],
+                "prediction": {
+                    "learned_hazard_cost": self.prediction.learned_hazard_cost,
+                    "learned_crack_cost": self.prediction.learned_crack_cost,
+                    "total_errors_recorded": self.prediction.total_errors_recorded,
+                    "total_nonzero_errors": self.prediction.total_nonzero_errors,
+                },
+                "self_model": {
+                    "total_prediction_count": self.self_model.total_prediction_count,
+                    "total_prediction_correct": self.self_model.total_prediction_correct,
+                    "total_brier_sum": self.self_model.total_brier_sum,
+                    "stuck_events_count": self.self_model.stuck_events_count,
+                    "escape_successes_count": self.self_model.escape_successes_count,
+                    "deception_detected_count": self.self_model.deception_detected_count,
+                    "deception_encountered_count": self.self_model.deception_encountered_count,
+                    "false_trust_count": self.self_model.false_trust_count,
+                    "scenarios": {
+                        k: {
+                            "episodes": v.episodes,
+                            "successes": v.successes,
+                            "total_steps_on_success": v.total_steps_on_success,
+                        }
+                        for k, v in self.self_model.scenarios.items()
+                    },
+                },
+                "demoted_goals": [list(g) for g in self.demoted_goals],
+                "last_energy": self.last_energy,
+                "last_target": list(self.last_target) if self.last_target else None,
+                "total_ticks": self.total_ticks,
+            }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "NPCBrain":
+        """Restore an NPCBrain instance from a dictionary produced by `to_dict()`."""
+        b_raw = data.get("budget", {})
+        budget = BudgetConfig(**b_raw) if b_raw else BudgetConfig()
+        h_raw = data.get("homeostasis", {})
+        brain = cls(
+            seed=int(data.get("seed", 0)),
+            max_energy=float(h_raw.get("max_energy", 100.0)),
+            budget=budget,
+            persist_trust=bool(data.get("persist_trust", True)),
+            thread_safe=bool(data.get("thread_safe", False)),
+        )
+        hs = brain.homeostasis.state
+        hs.energy = float(h_raw.get("energy", hs.max_energy))
+        hs.stress = float(h_raw.get("stress", 0.0))
+        hs.confidence = float(h_raw.get("confidence", 0.7))
+        hs.uncertainty = float(h_raw.get("uncertainty", 0.5))
+        hs.memory_pressure = float(h_raw.get("memory_pressure", 0.0))
+        hs.goal_progress = float(h_raw.get("goal_progress", 0.0))
+
+        for c_raw in data.get("cells", []):
+            coord = (int(c_raw["coord"][0]), int(c_raw["coord"][1]))
+            sc_raw = c_raw.get("sign_claim")
+            sc = SignClaim(kind=sc_raw["kind"], x=int(sc_raw["x"]), y=int(sc_raw["y"])) if sc_raw else None
+            bc = BeliefCell(
+                coord=coord,
+                tile_type=str(c_raw["tile_type"]),
+                overlay=c_raw.get("overlay"),
+                sign_claim=sc,
+                sign_source=c_raw.get("sign_source"),
+                first_seen_step=int(c_raw.get("first_seen_step", 0)),
+                last_seen_step=int(c_raw.get("last_seen_step", 0)),
+                confidence=float(c_raw.get("confidence", 1.0)),
+                source_type=str(c_raw.get("source_type", "direct")),
+                observed_damage=float(c_raw.get("observed_damage", 0.0)),
+                gate_open=c_raw.get("gate_open"),
+                relay_active=c_raw.get("relay_active"),
+            )
+            brain.beliefs.cells[coord] = bc
+            brain.beliefs._update_special_index(coord, None, bc.tile_type)
+
+        for sid, s_raw in data.get("sources", {}).items():
+            brain.beliefs.evidence.sources[sid] = SourceTrust(
+                source_id=sid,
+                trust_score=float(s_raw["trust_score"]),
+                claims_made=int(s_raw.get("claims_made", 0)),
+                claims_supported=int(s_raw.get("claims_supported", 0)),
+                claims_contradicted=int(s_raw.get("claims_contradicted", 0)),
+            )
+
+        for pc_raw in data.get("pending_claims", []):
+            coord = (int(pc_raw["coord"][0]), int(pc_raw["coord"][1]))
+            pc = PendingClaim(
+                coord=coord,
+                claimed_kind=str(pc_raw["claimed_kind"]),
+                source_id=str(pc_raw["source_id"]),
+                step_received=int(pc_raw["step_received"]),
+            )
+            brain.beliefs.evidence.pending_claims.setdefault(coord, []).append(pc)
+            brain.beliefs.evidence._total_pending_count += 1
+
+        p_raw = data.get("prediction", {})
+        brain.prediction.learned_hazard_cost = float(p_raw.get("learned_hazard_cost", 5.0))
+        brain.prediction.learned_crack_cost = float(p_raw.get("learned_crack_cost", 3.0))
+        brain.prediction.total_errors_recorded = int(p_raw.get("total_errors_recorded", 0))
+        brain.prediction.total_nonzero_errors = int(p_raw.get("total_nonzero_errors", 0))
+
+        sm_raw = data.get("self_model", {})
+        sm = brain.self_model
+        sm.total_prediction_count = int(sm_raw.get("total_prediction_count", 0))
+        sm.total_prediction_correct = int(sm_raw.get("total_prediction_correct", 0))
+        sm.total_brier_sum = float(sm_raw.get("total_brier_sum", 0.0))
+        sm.stuck_events_count = int(sm_raw.get("stuck_events_count", 0))
+        sm.escape_successes_count = int(sm_raw.get("escape_successes_count", 0))
+        sm.deception_detected_count = int(sm_raw.get("deception_detected_count", 0))
+        sm.deception_encountered_count = int(sm_raw.get("deception_encountered_count", 0))
+        sm.false_trust_count = int(sm_raw.get("false_trust_count", 0))
+        for k, v in sm_raw.get("scenarios", {}).items():
+            sm.scenarios[k] = ScenarioStats(
+                episodes=int(v["episodes"]),
+                successes=int(v["successes"]),
+                total_steps_on_success=int(v["total_steps_on_success"]),
+            )
+
+        brain.demoted_goals = {(int(g[0]), int(g[1])) for g in data.get("demoted_goals", [])}
+        brain.last_energy = float(data.get("last_energy", hs.max_energy))
+        lt = data.get("last_target")
+        brain.last_target = (int(lt[0]), int(lt[1])) if lt else None
+        brain.total_ticks = int(data.get("total_ticks", 0))
+        return brain
