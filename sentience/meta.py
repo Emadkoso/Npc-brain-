@@ -13,10 +13,11 @@ class MetaIntervention:
     should_raise_hazard_cost: bool = False
     energy_critical: bool = False
     low_confidence_alert: bool = False
+    source_contradiction_alert: bool = False
 
 
 class MetaMonitor:
-    """Monitors stuck state, belief contradictions, consecutive A* failures, energy rate, and confidence."""
+    """Monitors stuck state, belief/source contradictions, consecutive A* failures, energy rate, and confidence."""
 
     def __init__(self) -> None:
         self.consecutive_astar_failures: int = 0
@@ -35,6 +36,7 @@ class MetaMonitor:
         energy_drop_rate: float,
         estimated_steps_to_goal: int,
         confidence: float,
+        has_source_contradiction: bool = False,
     ) -> MetaIntervention:
         if astar_failed:
             self.consecutive_astar_failures += 1
@@ -49,7 +51,7 @@ class MetaMonitor:
 
         intervene_escape = is_stuck or self.consecutive_astar_failures >= 2
         demote_goal = self.consecutive_astar_failures >= 2
-        reorder = demote_goal or energy_critical or low_conf
+        reorder = demote_goal or energy_critical or low_conf or has_source_contradiction
         raise_hazard = has_contradiction or energy_critical
 
         if intervene_escape or demote_goal or reorder or raise_hazard:
@@ -62,4 +64,5 @@ class MetaMonitor:
             should_raise_hazard_cost=raise_hazard,
             energy_critical=energy_critical,
             low_confidence_alert=low_conf,
+            source_contradiction_alert=has_source_contradiction,
         )

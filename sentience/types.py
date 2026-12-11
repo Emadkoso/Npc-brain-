@@ -135,6 +135,12 @@ class BudgetConfig:
     max_belief_size: int = 10000
     re_plan_interval: int = 5
     unbounded: bool = False
+    max_tick_history: int = 1000
+    max_error_history: int = 500
+    max_prediction_outcomes: int = 2000
+    max_pending_claims: int = 500
+    claim_max_age_steps: int = 200
+    local_uncertainty_radius: int = 5
 
 
 @dataclass

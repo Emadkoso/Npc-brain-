@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sentience-npc"
-version = "1.0.1"
+version = "1.0.2"
 description = "A zero-dependency behavioral cognitive SDK for game NPCs: beliefs, deception detection, homeostasis, anti-stuck recovery, and adaptive prediction."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -16,7 +16,7 @@ keywords = ["game-ai", "npc", "cognitive-architecture", "pathfinding", "belief-s
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
+  "License :: Other/Proprietary License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",

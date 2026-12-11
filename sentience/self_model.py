@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Dict, List, Tuple
+from collections import deque
+from dataclasses import dataclass
+from typing import Deque, Dict, Tuple
 
 
 @dataclass
@@ -16,18 +17,29 @@ class ScenarioStats:
 class SelfModel:
     """Tracks scenario success rates, stuck/escape stats, deception recall, and Brier calibration."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_prediction_outcomes: int = 2000) -> None:
         self.scenarios: Dict[str, ScenarioStats] = {}
         self.stuck_events_count: int = 0
         self.escape_successes_count: int = 0
         self.deception_detected_count: int = 0
         self.deception_encountered_count: int = 0
         self.false_trust_count: int = 0
-        self.prediction_outcomes: List[Tuple[float, bool]] = []
+        self.max_prediction_outcomes = max_prediction_outcomes
+        maxlen = max_prediction_outcomes if max_prediction_outcomes > 0 else None
+        self.prediction_outcomes: Deque[Tuple[float, bool]] = deque(maxlen=maxlen)
+        # Exact cumulative counters preserved across ring-buffer evictions
+        self.total_prediction_count: int = 0
+        self.total_prediction_correct: int = 0
+        self.total_brier_sum: float = 0.0
 
     def record_prediction_outcome(self, predicted_prob: float, actual_success: bool) -> None:
         p = max(0.0, min(1.0, predicted_prob))
         self.prediction_outcomes.append((p, actual_success))
+        self.total_prediction_count += 1
+        if (p >= 0.5) == actual_success:
+            self.total_prediction_correct += 1
+        y = 1.0 if actual_success else 0.0
+        self.total_brier_sum += (p - y) ** 2
 
     def record_episode(
         self,
@@ -53,16 +65,14 @@ class SelfModel:
         self.false_trust_count += false_trust
 
     def brier_score(self) -> float:
-        if not self.prediction_outcomes:
+        if self.total_prediction_count == 0:
             return 0.0
-        total = sum((p - (1.0 if y else 0.0)) ** 2 for p, y in self.prediction_outcomes)
-        return total / len(self.prediction_outcomes)
+        return self.total_brier_sum / self.total_prediction_count
 
     def prediction_accuracy(self) -> float:
-        if not self.prediction_outcomes:
+        if self.total_prediction_count == 0:
             return 1.0
-        correct = sum(1 for p, y in self.prediction_outcomes if (p >= 0.5) == y)
-        return correct / len(self.prediction_outcomes)
+        return self.total_prediction_correct / self.total_prediction_count
 
     def summary(self) -> Dict[str, object]:
         sr_per_scenario = {
@@ -94,4 +104,6 @@ class SelfModel:
             "false_trust_count": self.false_trust_count,
             "prediction_accuracy": self.prediction_accuracy(),
             "confidence_calibration": self.brier_score(),
+            "total_prediction_count": self.total_prediction_count,
+            "retained_prediction_outcomes": len(self.prediction_outcomes),
         }

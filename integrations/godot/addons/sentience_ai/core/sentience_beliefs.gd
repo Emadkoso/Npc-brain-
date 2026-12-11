@@ -113,15 +113,20 @@ func update_from_observation(step: int, visible_cells: Array[SentienceTypes.Cell
 				boundary_changed = true
 		else:
 			var prev: SentienceTypes.BeliefCell = cells[coord]
+			var cell_contradiction := false
 			if prev.tile_type != cp.tile_type or prev.gate_open != cp.gate_open or prev.overlay != cp.overlay:
 				boundary_changed = true
 				if prev.tile_type != SentienceTypes.TileType.WALL and (cp.tile_type == SentienceTypes.TileType.WALL or cp.tile_type == SentienceTypes.TileType.PIT):
+					cell_contradiction = true
 					contradictions += 1
 					contradictions_detected += 1
 			prev.tile_type = cp.tile_type
 			prev.overlay = cp.overlay
 			prev.last_seen_step = step
-			prev.confidence = 1.0 if contradictions == 0 else 0.7
+			if cell_contradiction:
+				prev.confidence = 0.7
+			else:
+				prev.confidence = 1.0 if prev.confidence >= 0.99 else minf(1.0, prev.confidence + 0.15)
 			if cp.has_hazard_damage:
 				prev.observed_damage = maxf(prev.observed_damage, cp.hazard_damage)
 			prev.gate_open = cp.gate_open

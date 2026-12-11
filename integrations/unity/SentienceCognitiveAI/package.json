@@ -1,6 +1,6 @@
 {
   "name": "com.entity8.sentience-cognitive-ai",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "displayName": "SENTIENCE — Cognitive NPC AI SDK",
   "description": "Zero-dependency behavioral cognitive brain for game NPCs: belief mapping, deception detection, homeostasis, anti-stuck recovery, and budgeted A*.",
   "unity": "2021.3",

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections import deque
 from pathlib import Path
-from typing import Optional, Set
+from typing import Deque, Dict, Optional, Set
 
 from sentience.types import (
     ActionType,
@@ -18,19 +19,37 @@ from sentience.types import (
 class PredictionEngine:
     """Tracks per-tick action predictions, evaluates outcomes, and adapts costs safely."""
 
-    def __init__(self, log_path: Optional[str] = None) -> None:
+    MAX_HAZARD_COST = 50.0
+    MAX_CRACK_COST = 30.0
+
+    def __init__(
+        self,
+        log_path: Optional[str] = None,
+        max_error_history: int = 500,
+        max_adjustments_per_cause_per_episode: int = 1,
+    ) -> None:
         self.pending: Optional[PredictionRecord] = None
         self.learned_hazard_cost: float = 5.0
         self.learned_crack_cost: float = 3.0
-        self.adjusted_causes_this_episode: Set[str] = set()
-        self.errors_history: list[PredictionErrorResult] = []
+        self.max_error_history = max_error_history
+        self.max_adjustments_per_cause_per_episode = max_adjustments_per_cause_per_episode
+        self.adjustments_this_episode: Dict[str, int] = {}
+        maxlen = max_error_history if max_error_history > 0 else None
+        self.errors_history: Deque[PredictionErrorResult] = deque(maxlen=maxlen)
+        self.total_errors_recorded: int = 0
+        self.total_nonzero_errors: int = 0
         self.log_path = Path(log_path) if log_path else None
         if self.log_path is not None:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
+    @property
+    def adjusted_causes_this_episode(self) -> Set[str]:
+        """Backward-compatible view of causes adjusted in the current episode."""
+        return set(self.adjustments_this_episode.keys())
+
     def reset_episode(self) -> None:
         self.pending = None
-        self.adjusted_causes_this_episode.clear()
+        self.adjustments_this_episode.clear()
 
     def record_prediction(
         self,
@@ -88,19 +107,27 @@ class PredictionEngine:
             error_val = 0.8
 
         repaired_param: Optional[str] = None
-        if cause != "none" and cause not in self.adjusted_causes_this_episode:
+        adj_count = self.adjustments_this_episode.get(cause, 0)
+        if cause != "none" and adj_count < self.max_adjustments_per_cause_per_episode:
             if cause == "belief_error":
                 repaired_param = "cell_confidence"
+                self.adjustments_this_episode[cause] = adj_count + 1
             elif cause == "cost_error":
                 if last_action_event == "crack":
-                    self.learned_crack_cost = max(self.learned_crack_cost, actual_damage + 1.0)
-                    repaired_param = "learned_crack_cost"
+                    new_cost = min(self.MAX_CRACK_COST, max(self.learned_crack_cost, actual_damage + 1.0))
+                    if new_cost > self.learned_crack_cost:
+                        self.learned_crack_cost = new_cost
+                        repaired_param = "learned_crack_cost"
+                        self.adjustments_this_episode[cause] = adj_count + 1
                 else:
-                    self.learned_hazard_cost = max(self.learned_hazard_cost, actual_damage + 1.0)
-                    repaired_param = "learned_hazard_cost"
+                    new_cost = min(self.MAX_HAZARD_COST, max(self.learned_hazard_cost, actual_damage + 1.0))
+                    if new_cost > self.learned_hazard_cost:
+                        self.learned_hazard_cost = new_cost
+                        repaired_param = "learned_hazard_cost"
+                        self.adjustments_this_episode[cause] = adj_count + 1
             elif cause == "source_error":
                 repaired_param = "source_trust"
-            self.adjusted_causes_this_episode.add(cause)
+                self.adjustments_this_episode[cause] = adj_count + 1
 
         result = PredictionErrorResult(
             step=step,
@@ -114,6 +141,9 @@ class PredictionEngine:
             repaired_param=repaired_param,
         )
         self.errors_history.append(result)
+        self.total_errors_recorded += 1
+        if cause != "none":
+            self.total_nonzero_errors += 1
 
         if self.log_path is not None:
             with self.log_path.open("a", encoding="utf-8") as f:

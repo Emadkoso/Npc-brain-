@@ -186,6 +186,12 @@ namespace Sentience.CognitiveAI
         public int MaxBeliefSize = 10000;
         public int RePlanInterval = 5;
         public bool Unbounded = false;
+        public int MaxTickHistory = 1000;
+        public int MaxErrorHistory = 500;
+        public int MaxPredictionOutcomes = 2000;
+        public int MaxPendingClaims = 500;
+        public int ClaimMaxAgeSteps = 200;
+        public int LocalUncertaintyRadius = 5;
     }
 
     public class PredictionRecord

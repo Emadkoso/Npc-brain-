@@ -38,10 +38,11 @@ class AntiStuckMonitor:
         self.blocked_streak = self.blocked_streak + 1 if blocked else 0
         self.path_fail_streak = self.path_fail_streak + 1 if path_failed else 0
 
-        # Prune expired blacklist entries
-        expired = [c for c, exp in self.blacklist.items() if step >= exp]
-        for c in expired:
-            del self.blacklist[c]
+        # Prune expired blacklist entries only if non-empty
+        if self.blacklist:
+            expired = [c for c, exp in self.blacklist.items() if step >= exp]
+            for c in expired:
+                del self.blacklist[c]
 
         # Check if previous escape succeeded (moved >= 2 Manhattan distance or progressed past stall)
         if self._active_escape_start_pos is not None and self._active_escape_step is not None:
@@ -59,11 +60,12 @@ class AntiStuckMonitor:
     def is_stuck(self) -> bool:
         if self.blocked_streak >= 2 or self.path_fail_streak >= 2:
             return True
-        if len(self.history) >= self.stall_threshold:
+        n = len(self.history)
+        if n >= self.stall_threshold:
             tail = list(self.history)[-self.stall_threshold :]
             if len(set(tail)) == 1:
                 return True
-        if len(self.history) >= self.oscillation_window:
+        if n >= self.oscillation_window:
             window = list(self.history)[-self.oscillation_window :]
             if len(set(window)) <= 2:
                 return True
@@ -90,6 +92,8 @@ class AntiStuckMonitor:
         )
 
     def is_blacklisted(self, coord: Coord, step: int) -> bool:
+        if not self.blacklist:
+            return False
         exp = self.blacklist.get(coord)
         if exp is None:
             return False
