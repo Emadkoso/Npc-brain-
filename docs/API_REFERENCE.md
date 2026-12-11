@@ -1,4 +1,4 @@
-# SENTIENCE v1.1 API Reference
+# SENTIENCE v1.2 API Reference
 
 Zero-dependency cognitive SDK (`sentience`). Works locally with Python 3.9+ standard library only.
 
@@ -26,7 +26,13 @@ Zero-dependency cognitive SDK (`sentience`). Works locally with Python 3.9+ stan
 
 ### `StaggeredScheduler(stagger_groups=1)`
 - **`register(npc_id: str, brain: NPCBrain)` / `unregister(npc_id: str)`**: Manages independent NPC instances.
-- **`step_all(observations: Dict[str, WorldObservation], tick: int)`**: Runs full `brain.step()` on scheduled buckets or whenever a critical event (`blocked`, `hazard`, `trap`, `crack`, damage, or missing cache) occurs; reuses valid cached A* paths otherwise.
+- **`step_all(observations: Dict[str, WorldObservation], tick: int)`**: Runs full `brain.step()` on scheduled buckets or whenever a critical event, route-relevant observation change, goal change, or low-energy cache decision occurs; reuses valid cached A* paths otherwise.
+
+### Native C++17 Bridge
+- Build the shared library with `make -C native`.
+- **`NativeNPCBrain(seed=0, max_energy=100.0, budget=None, lite_mode=False)`**: Uses the C++ core through the C ABI and Python `ctypes`.
+- **`step(obs, use_cached_fast=False)`**: Requests a cached continuation when enabled. The native core falls back to a full step if the goal, energy-critical state, action event, or visible route-relevant map changes invalidate that continuation.
+- **`NativeBatchRunner(count, seed_base=0, lite_mode=False, cells_per_npc=49)`**: Steps a fixed crowd with batch or frame-sliced calls.
 
 ### Data Contracts (`sentience.types`)
 - **`WorldObservation(step, position, energy, max_energy, visible_cells, last_action_event="none", last_damage=0.0, active_goal=None, has_key=False, goal_reached=False)`**

@@ -1,4 +1,4 @@
-# Quickstart, Performance & Troubleshooting Guide (v1.1)
+# Quickstart, Performance & Troubleshooting Guide (v1.2)
 
 ## 1. Python Quickstart (30 Seconds)
 ```python
@@ -23,6 +23,8 @@ print(cmd.action, cmd.target, cmd.subgoal)
 2. Open `Assets/Scenes/SentienceDemo.unity` and press **Play**.
 3. For custom scenes, add `SentienceAgent` to any GameObject and assign a `SentienceConfig` ScriptableObject.
 4. *Note:* Engine-level compilation and Play Mode execution are `IMPLEMENTED BUT NOT FULLY VERIFIED` (require local Unity Editor).
+5. To compile-check the portable C# core and native ABI bindings without Unity, run `dotnet build integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj`.
+6. To run C# regression checks for low-energy cache diversion and hazard-triggered replanning, run `dotnet run --project integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework net11.0`.
 
 ## 3. Godot 4.3+ Quickstart
 1. Open `integrations/godot/SentienceDemo/project.godot` in Godot 4.3+.

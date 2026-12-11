@@ -6,17 +6,20 @@ cd "$SCRIPT_DIR"
 
 export PYTHONPATH="${SCRIPT_DIR}${PYTHONPATH:+:$PYTHONPATH}"
 
-echo "[1/3] Running SENTIENCE pytest suite..."
+echo "[1/4] Building the native C++ core..."
+make -C native
+
+echo "[2/4] Running SENTIENCE pytest suite..."
 python3 -m pytest tests/ -v
 
-echo "[2/3] Running SENTIENCE full benchmark (python3 -m benchmarks.run_all)..."
+echo "[3/4] Running SENTIENCE full benchmark (python3 -m benchmarks.run_all)..."
 mkdir -p results
 python3 -m benchmarks.run_all --seeds 40 --output results/
 
-echo "[3/3] Running SENTIENCE examples..."
+echo "[4/4] Running SENTIENCE examples..."
 for f in examples/*.py; do
   echo "  -> $f"
   python3 "$f"
 done
 
-echo "All tests, benchmarks (3360 episodes), figures, and examples completed."
+echo "Native build, tests, benchmarks (3360 episodes), figures, and examples completed."

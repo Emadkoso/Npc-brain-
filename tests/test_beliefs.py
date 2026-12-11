@@ -72,3 +72,10 @@ def test_boundary_change_triggers_cache_invalidation():
     assert store.boundary_changed is True
     store.acknowledge_boundary_change()
     assert store.boundary_changed is False
+
+    # Newly discovered hazards and overlays change route costs too.
+    store.update_from_observation(
+        3,
+        [CellPerception(x=3, y=2, tile_type=TileType.HAZARD.value, hazard_damage=45.0)],
+    )
+    assert store.boundary_changed is True

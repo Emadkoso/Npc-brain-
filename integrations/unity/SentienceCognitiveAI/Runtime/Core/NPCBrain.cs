@@ -162,11 +162,10 @@ namespace Sentience.CognitiveAI
             var (subgoalName, targetCoord) = SelectSubgoal(obs);
 
             float hazardDmg = Prediction.LearnedHazardCost;
-            if (targetCoord.HasValue)
+            foreach (var cell in Beliefs.Cells.Values)
             {
-                var tc = Beliefs.Get(targetCoord.Value);
-                if (tc != null && tc.ObservedDamage > 0f)
-                    hazardDmg = Math.Max(hazardDmg, tc.ObservedDamage);
+                if (cell.TileType == TileType.Hazard)
+                    hazardDmg = Math.Max(hazardDmg, cell.ObservedDamage);
             }
             float hazardMult = Homeostasis.HazardMultiplier(
                 Homeostasis.State.Energy <= hazardDmg ? hazardDmg : 0f);

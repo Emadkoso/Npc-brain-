@@ -313,9 +313,10 @@ public:
         bool has_key,
         const AntiStuckMonitor& anti_stuck,
         int32_t& out_next_x, int32_t& out_next_y
-    ) const noexcept;
+    ) noexcept;
 
     std::vector<Coord> cached_path;
+    size_t cached_path_index = 0;
     int32_t cached_goal_x = 0;
     int32_t cached_goal_y = 0;
     bool has_cached_goal = false;
@@ -372,6 +373,7 @@ private:
     HomeostasisController homeostasis_;
     AntiStuckMonitor anti_stuck_;
     Navigator navigator_;
+    float max_hazard_damage_observed_ = 5.0f;
     PredictionState last_pred_;
 
     int32_t total_ticks_ = 0;
