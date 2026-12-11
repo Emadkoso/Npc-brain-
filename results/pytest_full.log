@@ -1,0 +1,57 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /working_dir/c_4a272220e541d263/sentience
+configfile: pyproject.toml
+plugins: anyio-4.14.2
+collecting ... collected 38 items
+
+tests/test_anti_stuck.py::test_detects_stall_and_triggers_escape PASSED  [  2%]
+tests/test_anti_stuck.py::test_detects_oscillation_abab PASSED           [  5%]
+tests/test_beliefs.py::test_direct_observation_sets_confidence_1 PASSED  [  7%]
+tests/test_beliefs.py::test_sign_claim_does_not_overwrite_direct_belief_before_verification PASSED [ 10%]
+tests/test_beliefs.py::test_budget_limits_belief_updates_per_tick PASSED [ 13%]
+tests/test_beliefs.py::test_memory_pressure_consolidation_prunes_unrelated_oldest PASSED [ 15%]
+tests/test_beliefs.py::test_boundary_change_triggers_cache_invalidation PASSED [ 18%]
+tests/test_deception.py::test_liar_sign_detected_and_trust_drops PASSED  [ 21%]
+tests/test_deception.py::test_honest_sign_increases_trust_and_persists_across_steps PASSED [ 23%]
+tests/test_homeostasis.py::test_low_energy_doubles_hazard_multiplier PASSED [ 26%]
+tests/test_homeostasis.py::test_lethal_hazard_triggers_25x_multiplier PASSED [ 28%]
+tests/test_homeostasis.py::test_high_uncertainty_prefers_explore_unknown PASSED [ 31%]
+tests/test_homeostasis.py::test_high_stress_adjusts_blacklist_ttl_and_relay_max PASSED [ 34%]
+tests/test_homeostasis.py::test_high_memory_pressure_triggers_consolidation_flag PASSED [ 36%]
+tests/test_integration.py::test_partial_observability_enforced_radius_3 PASSED [ 39%]
+tests/test_integration.py::test_no_hidden_map_leakage_into_astar PASSED  [ 42%]
+tests/test_integration.py::test_budget_parity_with_baseline PASSED       [ 44%]
+tests/test_integration.py::test_goal_completion_not_triggered_by_proximity PASSED [ 47%]
+tests/test_integration.py::test_deterministic_seed_reproducibility PASSED [ 50%]
+tests/test_integration.py::test_autonomous_multi_hop_key_door_goal PASSED [ 52%]
+tests/test_integration.py::test_autonomous_u_trap_escape PASSED          [ 55%]
+tests/test_integration.py::test_tool_registry_inspects_environment PASSED [ 57%]
+tests/test_meta.py::test_meta_monitor_resets_consecutive_failures_on_success PASSED [ 60%]
+tests/test_navigator.py::test_astar_finds_path_around_wall PASSED        [ 63%]
+tests/test_navigator.py::test_budgeted_astar_respects_node_limit PASSED  [ 65%]
+tests/test_navigator.py::test_replan_interval_and_cache_invalidation PASSED [ 68%]
+tests/test_prediction.py::test_prediction_error_belief_and_single_update_per_cause PASSED [ 71%]
+tests/test_prediction.py::test_prediction_error_cost_learning PASSED     [ 73%]
+tests/test_self_model.py::test_self_model_records_episode_and_brier_score PASSED [ 76%]
+tests/test_self_model.py::test_meta_monitor_intervenes_on_repeated_astar_failure_and_low_energy PASSED [ 78%]
+tests/test_statistics.py::test_cohens_d_perfect_separation_returns_inf PASSED [ 81%]
+tests/test_statistics.py::test_paired_bootstrap_p_never_zero PASSED      [ 84%]
+tests/test_statistics.py::test_wilcoxon_zero_diff_returns_one PASSED     [ 86%]
+tests/test_statistics.py::test_brier_and_ece PASSED                      [ 89%]
+tests/test_statistics.py::test_holm_bonferroni_monotonic PASSED          [ 92%]
+tests/test_types.py::test_source_trust_defaults PASSED                   [ 94%]
+tests/test_types.py::test_budget_config_defaults PASSED                  [ 97%]
+tests/test_types.py::test_world_observation_and_command PASSED           [100%]
+
+=============================== warnings summary ===============================
+../../../opt/spark/local/lib/python3.11/dist-packages/anyio/pytest_plugin.py:14
+  /opt/spark/local/lib/python3.11/dist-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 38 passed, 1 warning in 0.76s =========================

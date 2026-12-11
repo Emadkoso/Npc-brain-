@@ -1,0 +1,9 @@
+{
+  "num_npcs": 200.0,
+  "ticks": 50.0,
+  "tick_time_p50_ms": 0.2481,
+  "tick_time_p99_ms": 0.4129,
+  "total_elapsed_s": 3.122,
+  "fps_impact_at_200_npc": 16.02,
+  "avg_memory_kb_per_npc": 77.765
+}
