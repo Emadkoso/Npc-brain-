@@ -1,11 +1,11 @@
 {
   "name": "SENTIENCE",
   "version": "1.5.0",
-  "branch": "sentience-v1.5-release-candidate",
-  "base_commit": "60d6ec5da7cebceaddf91a42bdc2416bef1263e5",
+  "branch": "sentience-v1.5.0-release-fixes",
+  "base_commit": "8f612315297931749dfa927c7e75f0e852f266f8",
   "abi_major": 1,
   "abi_minor": 0,
-  "commit_created": false,
+  "commit_created": true,
   "publish_ready": false,
   "engine_classifications": {
     "unity": "OFFICIAL; RUNTIME VERIFICATION PENDING",
