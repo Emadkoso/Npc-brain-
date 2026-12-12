@@ -1075,7 +1075,12 @@ class Brain:
         self._pending_record_id = None
 
     def audit_trail(self) -> List[Dict[str, Any]]:
-        """Return a detached list of decisions and their action status."""
+        """Return detached decision history; ``decided`` means generated, not pending.
+
+        Only the latest decision for the current observation can be passed to
+        ``act``. Older ``decided`` records remain historical and are not
+        implicitly executed or marked cancelled when a newer thought is made.
+        """
         return self._audit.to_list()
 
 
