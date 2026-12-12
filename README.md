@@ -10,12 +10,15 @@ from sentience import Brain
 brain = Brain(personality="cautious guard")
 brain.observe("a player approaches with a sword drawn")
 decision = brain.think()
-print(decision)
-brain.act(decision)
-print(brain.audit_trail())
+brain.act(decision); print(decision, brain.audit_trail())
 ```
 
 Interactive demo: [`python -m sentience.demo`](sentience/demo.py).
+
+[Watch the 60-second quickstart](docs/media/quickstart.mp4) · [Raw terminal recording](docs/media/quickstart.cast) · [Video script](docs/VIDEO_SCRIPT.md)<br />
+<video controls width="640" src="docs/media/quickstart.mp4">SENTIENCE 60-second quickstart video</video>
+
+[![15-second preview](docs/media/quickstart.gif)](docs/media/quickstart.mp4)
 
 [![Tests](https://img.shields.io/badge/tests-77%2F77-brightgreen)]() [![Benchmark](https://img.shields.io/badge/benchmark-3360%20episodes-blue)]() [![License](https://img.shields.io/badge/license-Apache--2.0-blue)]()
 
@@ -81,12 +84,13 @@ from sentience import Brain
 brain = Brain(personality="cautious guard")
 brain.observe("a player approaches with a sword drawn")
 decision = brain.think()
-print(decision)
-brain.act(decision)
-print(brain.audit_trail())
+brain.act(decision); print(decision, brain.audit_trail())
 ```
 
 التجربة التفاعلية: [`python -m sentience.demo`](sentience/demo.py). الحزمة لم تُنشر بعد على PyPI.
+
+[شاهد البدء السريع في 60 ثانية](docs/media/quickstart.mp4) · [التسجيل النصي للطرفية](docs/media/quickstart.cast) · [سيناريو الفيديو](docs/VIDEO_SCRIPT.md)<br />
+[![معاينة 15 ثانية](docs/media/quickstart.gif)](docs/media/quickstart.mp4)
 
 ### المفهوم والاستخدام
 
