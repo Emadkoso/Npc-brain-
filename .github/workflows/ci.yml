@@ -15,10 +15,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - name: Build native core
-        run: make -C native
-      - name: Test public native adapter and memory lifecycle
-        run: make -C native test test-asan
+        with:
+          fetch-depth: 0
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
@@ -28,18 +26,28 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
           pip install -r requirements-dev.txt
-      - name: Run full pytest suite (unit, regression, architecture)
-        run: python -m pytest tests/ -v
-      - name: Run all examples
+      - name: Verify release version consistency
+        run: make check-version
+      - name: Require changelog updates for pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          for f in examples/*.py; do python "$f"; done
+          git diff --name-only "origin/${BASE_REF}...HEAD" | grep -Fxq 'CHANGELOG.md' || {
+            echo "Every pull request must update CHANGELOG.md."
+            exit 1
+          }
+      - name: Run tests and native adapter lifecycle with ASAN
+        run: make test
+      - name: Run Python examples
+        run: |
+          for f in examples/python/*.py; do PYTHONPATH="$PWD" python "$f"; done
       - name: Validate real-game experiment & scalability smoke check
         run: |
           python -m benchmarks.v11_real_game_experiment >/dev/null
           python -m benchmarks.run_all --benchmark scale_200npc --fps-mode real
       - name: Check documentation & version consistency
         run: |
-          grep -Eq '^version = "1\.2\.0"$' pyproject.toml
           sh -n run_full_benchmark.sh
 
   portable-unity-core:
@@ -47,14 +55,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build native adapter ABI
-        run: make -C native
+        run: make -C sentience/core/native
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.x
       - name: Build portable Unity runtime target
-        run: dotnet build integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework netstandard2.1
+        run: dotnet build sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework netstandard2.1
       - name: Build and test portable Unity core
         run: |
-          LD_LIBRARY_PATH=native/build dotnet run --project integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework net11.0
-          env -u LD_LIBRARY_PATH dotnet run --no-build --project integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework net11.0 -- --verify-native-fallback
+          LD_LIBRARY_PATH=sentience/core/native/build dotnet run --project sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework net11.0
+          env -u LD_LIBRARY_PATH dotnet run --no-build --project sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework net11.0 -- --verify-native-fallback

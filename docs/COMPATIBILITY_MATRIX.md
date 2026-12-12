@@ -1,5 +1,9 @@
 # Compatibility Matrix
 
+## ملخص بالعربية
+
+تلخص المصفوفة التوافق والتحقق المتاح. Unity هو المحرك المدعوم رسميًا الوحيد؛ أما Unreal وGodot فشيفرتهما مجتمعية ومصدرية فقط ولم تُتحقق وقت التشغيل.
+
 | Component | Supported/source target | Current validation |
 |---|---|---|
 | Native C++ core | C++17 | **RUNTIME TESTED** through native C consumer and ASan/LSan |
@@ -15,3 +19,5 @@
 The native Linux binary and source do not imply Unity runtime validation.
 Engine versions and actual runtime behavior are not claimed until their native
 toolchains perform build and Play/PIE validation.
+Unity is the only officially supported engine. Unreal and Godot rows describe
+community-maintained, source-level material without runtime verification.

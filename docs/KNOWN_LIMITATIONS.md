@@ -1,5 +1,9 @@
 # Known Limitations and Compatibility Matrix
 
+## ملخص بالعربية
+
+يوضح هذا المستند حدود التحقق والقيود المعروفة. النواة الأصلية واختبارات الواجهة المحمولة لا تثبت عمل محرك لعبة؛ Unity هو الدعم الرسمي الوحيد، وUnreal وGodot مجتمعيان ومصدريان فقط.
+
 ## Classification
 
 | Integration | Source exists | Build evidence | Runtime evidence | Existing-NPC evidence | Classification |
@@ -34,3 +38,5 @@
 Passing native or portable managed tests does not upgrade an engine's
 classification. See the [production guide](PRODUCTION_INTEGRATION.md) and
 [performance report](PERFORMANCE_SCALABILITY_REPORT.md).
+Unity is the only officially supported engine. Unreal and Godot source is
+community-maintained and has no runtime verification.

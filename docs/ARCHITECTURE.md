@@ -1,5 +1,9 @@
 # SENTIENCE Architecture
 
+## ملخص بالعربية
+
+يعرض هذا المستند طبقات SENTIENCE وتدفق الملاحظات والمعتقدات والتخطيط والتنفيذ والتعلم. يقدّم SDK القرار، بينما تظل اللعبة مسؤولة عن تنفيذ الفعل والتحقق من نتيجته.
+
 SENTIENCE is organized into three operational layers with zero external runtime dependencies (Python 3.9+ stdlib only).
 
 ```

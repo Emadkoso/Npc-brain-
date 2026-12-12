@@ -1,6 +1,6 @@
 {
   "name": "SENTIENCE",
-  "release_candidate": "1.5.0-RC1",
+  "version": "1.5.0",
   "branch": "sentience-v1.5-release-candidate",
   "base_commit": "60d6ec5da7cebceaddf91a42bdc2416bef1263e5",
   "abi_major": 1,
@@ -8,9 +8,9 @@
   "commit_created": false,
   "publish_ready": false,
   "engine_classifications": {
-    "unity": "SOURCE ONLY",
-    "unreal": "SOURCE ONLY",
-    "godot": "SOURCE ONLY",
+    "unity": "OFFICIAL; RUNTIME VERIFICATION PENDING",
+    "unreal": "COMMUNITY-MAINTAINED, SOURCE-LEVEL ONLY, NO RUNTIME VERIFICATION",
+    "godot": "COMMUNITY-MAINTAINED, SOURCE-LEVEL ONLY, NO RUNTIME VERIFICATION",
     "native_c": "RUNTIME TESTED"
   },
   "excluded_artifacts": [

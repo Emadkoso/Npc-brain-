@@ -1,19 +1,23 @@
 # SENTIENCE Production Integration Guide
 
+## ملخص بالعربية
+
+يوضح الدليل حدود استخدام المحول بأمان مع NPC موجود: اللعبة تتحقق من الأفعال وتنفيذها وتبلغ عن نتائجها الفعلية. لم يُتحقق من تشغيل تكامل Unity داخل المحرر، وUnreal وGodot غير مدعومين رسميًا.
+
 ## Status
 
-This repository does not yet qualify as a production-ready, cross-engine NPC
-integration. The native C ABI and portable C# ABI consumer have tests, but no
-Unity, Unreal, or Godot toolchain was available to build or run the engine
-integrations. None of the engine integrations is classified above **SOURCE
-ONLY**. No existing game NPC has been runtime-validated with the adapter.
+This repository does not yet qualify as a production-ready Unity NPC
+integration. Unity is the only officially supported engine, but no Unity
+toolchain was available to build or run its project. Unreal and Godot artifacts
+are community-maintained, source-level only, and have no runtime verification.
+No existing game NPC has been runtime-validated with the adapter.
 
 | Integration | Current evidence | Classification |
 |---|---|---|
 | Native C ABI | External C consumer, lifecycle tests, ASan/LSan command | RUNTIME TESTED |
 | Unity managed ABI wrapper | .NET portable build and managed ABI consumer; not Unity Editor | SOURCE ONLY |
-| Unreal component | Source inspection only | SOURCE ONLY |
-| Godot GDExtension and GDScript bridge | Source inspection only | SOURCE ONLY |
+| Unreal component (community) | Source inspection only; no runtime verification | COMMUNITY SOURCE ONLY |
+| Godot GDExtension and GDScript bridge (community) | Source inspection only; no runtime verification | COMMUNITY SOURCE ONLY |
 
 These are evidence classifications, not claims about intended capability.
 Do not treat passing native or .NET tests as engine validation.
@@ -52,8 +56,8 @@ threats, or arbitrary action sets. Keep unmapped fields in game code.
 
 The current engine bridges do not provide concrete, runtime-validated game
 executors or prove steps 1 and 6. See the [Unity](UNITY_EXISTING_NPC_TUTORIAL.md),
-[Unreal](UNREAL_EXISTING_NPC_TUTORIAL.md), and
-[Godot](GODOT_EXISTING_NPC_TUTORIAL.md) source status notes.
+[Unreal](community/UNREAL_EXISTING_NPC_TUTORIAL.md), and
+[Godot](community/GODOT_EXISTING_NPC_TUTORIAL.md) source status notes.
 
 ## Resource and threading rules
 
@@ -81,16 +85,16 @@ For exact ABI layouts and status values, see
 Portable native validation:
 
 ```sh
-make -C native test test-asan
+make -C sentience/core/native test test-asan
 ```
 
 Portable managed wrapper validation:
 
 ```sh
-dotnet build integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
+dotnet build sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
   --framework netstandard2.1
-LD_LIBRARY_PATH=native/build dotnet run \
-  --project integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
+LD_LIBRARY_PATH=sentience/core/native/build dotnet run \
+  --project sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
   --framework net11.0
 ```
 

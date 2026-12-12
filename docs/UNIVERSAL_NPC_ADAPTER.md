@@ -1,5 +1,9 @@
 # Universal NPC Adapter ABI (v1)
 
+## ملخص بالعربية
+
+يوثق هذا المستند واجهة C ودورة حياة المقبض والقرارات والتغذية الراجعة والحفظ. يجب أن ترسل اللعبة نتيجة التنفيذ الفعلية، ولا تعني موافقة الطلب أن الفعل اكتمل.
+
 The adapter is an additive C ABI over the existing C++17 `BrainInstance`.
 It lets an engine submit the grid observations currently understood by the
 native brain and receive a decision without asking SENTIENCE to move a

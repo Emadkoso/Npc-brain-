@@ -1,5 +1,9 @@
 # SENTIENCE Benchmark Report (v1.0.1 — Audited & Honest Numbers)
 
+## ملخص بالعربية
+
+هذا تقرير قياس تاريخي للإصدار 1.0.1 يصف السيناريوهات والإحصاءات التي نُفذت وقيود الادعاءات. لا يمثل قياسًا حديثًا أو تحققًا لمحرك ألعاب.
+
 ## Scope actually executed
 - **12 experiments**, **40 seeds** each (`seed [0..39]`).
 - **7 baselines × 12 experiments × 40 seeds = 3,360 episodes total**.

@@ -1,5 +1,9 @@
 # SENTIENCE v1.0.0 — Independent Audit Report (`AUDIT_REPORT.md`)
 
+## ملخص بالعربية
+
+هذا تقرير تدقيق تاريخي للإصدار 1.0.0، ويعرض الادعاءات التي جرى فحصها والفجوات التي وُجدت حينها. لا يمثل حالة الإصدار الحالي أو تحقق المحركات الحالي.
+
 **Date**: 2026-12-11  
 **Target**: `SENTIENCE v1.0.0` (commit `ad804dd`)  
 **Scope**: Code, tests, baselines, statistical functions, missing metrics, and clean-room reproducibility.

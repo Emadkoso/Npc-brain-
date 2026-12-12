@@ -46,15 +46,11 @@ includes `SentienceExistingNpcObservationSource` and
 NavMeshAgent/existing game action authority; they do not prove a runtime Unity
 integration until Play Mode is exercised.
 
-## Unreal
+## Community-maintained source examples
 
-Attach `USentienceUniversalNpcComponent` to an existing actor and bind
-`OnActionRequested` and `OnCancelRequested`. The actor's existing controller
-and movement system remain responsible for execution and feedback.
+Unreal and Godot examples are source-level only, have no runtime verification,
+and are not officially supported. See [community integration notes](community/README.md).
 
-## Godot
+## العربية
 
-Attach `SentienceExistingNpcBridge` to an existing `Node2D` or
-`CharacterBody2D` and provide `capture_sentience_observation()` plus
-`request_sentience_action()`. Keep movement and animation on the existing NPC.
-A 3D/`CharacterBody3D` implementation is not included.
+المحرك المدعوم رسميًا هو Unity فقط. تستخدم اللعبة نظام الحركة والتنفيذ الخاص بها، بينما يقدّم SENTIENCE الملاحظات والقرارات. أمثلة Unreal وGodot مجتمعية ومصدرية فقط، دون تحقق وقت التشغيل أو دعم رسمي.

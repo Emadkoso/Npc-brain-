@@ -1,6 +1,6 @@
 # SENTIENCE Changelog
 
-## 1.5.0-RC1
+## 1.5.0
 
 - Added a public Universal NPC Adapter lifecycle around an opaque per-NPC C handle.
 - Added unique decision IDs, supersession, cancellation, and terminal feedback states.
@@ -9,15 +9,20 @@
 - Added Unity pending-decision registry, shutdown interruption signaling, and
   fallback behavior for unavailable native libraries.
 - Added Unity NavMesh action-executor and observation-source source examples.
-- Added Unreal universal NPC component source and native dependency path fallback.
-- Added Godot 2D GDExtension/GDScript bridge source.
+- Archived Unreal and Godot integrations as community-maintained, source-level only; neither has runtime verification or official support.
 - Added production, ABI, lifecycle, engine, compatibility, and benchmark documentation.
 
-## Known release-candidate limitations
+## Known verification limitations
 
-- Unity, Unreal, and Godot runtime validation depends on engine toolchains that
-  are not available in this verification environment.
+- Unity runtime validation depends on engine toolchains that are not available
+  in this verification environment.
 - Unity has source examples, but no existing-NPC scene runtime evidence.
-- Unreal is source-level only.
-- Godot 2D is source-level only; 3D support is not implemented.
 - Pending-action teardown is not demonstrated in an engine runtime.
+
+## العربية
+
+### الإصدار 1.5.0
+
+- توحيد بيانات الإصدار وإضافة فحوصات آلية لها.
+- Unity هو المحرك المدعوم رسميًا الوحيد؛ مواد Unreal وGodot مجتمعية ومصدرية فقط، ولم تُتحقق أثناء التشغيل.
+- نُقلت تكاملات المجتمع والشفرة الأصلية والأمثلة إلى مجلدات توضّح نطاق الدعم.

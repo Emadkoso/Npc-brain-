@@ -1,5 +1,9 @@
 # Performance and Scalability Report
 
+## ملخص بالعربية
+
+يعرض التقرير قياسات Python والنواة الأصلية وظروف تشغيلها وحدودها. لا تُعد هذه النتائج قياسات لأداء محرك لعبة؛ وتكاملات Unreal وGodot مجتمعية ومصدرية فقط دون تحقق وقت التشغيل.
+
 ## Status: limited Python/native batch measurements; no cross-engine measurements
 
 The existing native batch benchmark was run, but it does not meet the Phase 3
@@ -12,7 +16,10 @@ as a production performance claim.
 It does not cover 1, 10, 50, 100, or 500 NPCs, realistic mixed world dynamics,
 staggered scheduling, managed bridge cost, or engine frame impact. Do not
 infer engine performance from this native batch benchmark or the portable C#
-ABI consumer. It is not Unity, Unreal, or Godot runtime data.
+ABI consumer. It is not engine runtime data and does not verify Unity, Unreal, or
+Godot behavior. Unity is the only officially supported game engine; Unreal and
+Godot materials are community-maintained, source-level only, and unverified at
+runtime.
 
 ## Captured native benchmark output
 

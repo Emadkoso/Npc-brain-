@@ -149,9 +149,9 @@ class SentienceBrainStats(ctypes.Structure):
 def _find_library() -> Optional[Path]:
     root = Path(__file__).resolve().parent.parent
     candidates = [
-        root / "native" / "build" / "libsentience_core.so",
-        root / "native" / "build" / "libsentience_core.dylib",
-        root / "native" / "build" / "sentience_core.dll",
+        root / "sentience" / "core" / "native" / "build" / "libsentience_core.so",
+        root / "sentience" / "core" / "native" / "build" / "libsentience_core.dylib",
+        root / "sentience" / "core" / "native" / "build" / "sentience_core.dll",
     ]
     for p in candidates:
         if p.exists():
@@ -168,7 +168,10 @@ def _get_lib() -> ctypes.CDLL:
         return _LIB
     lib_path = _find_library()
     if lib_path is None:
-        raise RuntimeError("Native library libsentience_core not found. Build native/ with 'make'.")
+        raise RuntimeError(
+            "Native library libsentience_core not found. "
+            "Build sentience/core/native/ with 'make'."
+        )
     lib = ctypes.CDLL(str(lib_path))
 
     lib.sentience_default_config.restype = SentienceBudgetConfig

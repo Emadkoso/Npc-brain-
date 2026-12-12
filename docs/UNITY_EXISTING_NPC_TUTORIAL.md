@@ -1,5 +1,9 @@
 # Unity Existing-NPC Integration
 
+## ملخص بالعربية
+
+يشرح الدليل ربط ملاحظات NPC موجودة بجسر Unity مع إبقاء الحركة والتنفيذ داخل اللعبة. اختبارات .NET المحمولة لا تثبت تشغيل Unity؛ يلزم التحقق داخل المحرر واللعبة.
+
 ## Verification classification: SOURCE ONLY
 
 The repository contains a Unity-facing bridge and portable managed ABI tests,
@@ -10,10 +14,10 @@ already-existing NPC while retaining its movement system.
 
 ## Current source entry points
 
-- `integrations/unity/SentienceCognitiveAI/Runtime/Native/SentienceAdapterInterop.cs`
-- `integrations/unity/SentienceCognitiveAI/Runtime/Integration/SentienceExecutionContract.cs`
-- `integrations/unity/SentienceCognitiveAI/Runtime/Unity/SentienceExistingNpcBridge.cs`
-- `integrations/unity/portable_build_check/Program.cs`
+- `sentience/bridges/unity/SentienceCognitiveAI/Runtime/Native/SentienceAdapterInterop.cs`
+- `sentience/bridges/unity/SentienceCognitiveAI/Runtime/Integration/SentienceExecutionContract.cs`
+- `sentience/bridges/unity/SentienceCognitiveAI/Runtime/Unity/SentienceExistingNpcBridge.cs`
+- `sentience/bridges/unity/portable_build_check/Program.cs`
 
 Add `SentienceExistingNpcBridge` to an existing NPC GameObject and assign
 components implementing `ISentienceObservationSource` and
@@ -36,13 +40,13 @@ scene unload are a known reliability gap in the current bridge.
 ## Portable checks (not Unity tests)
 
 ```sh
-dotnet build integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
+dotnet build sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
   --framework netstandard2.1
-LD_LIBRARY_PATH=native/build dotnet run \
-  --project integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
+LD_LIBRARY_PATH=sentience/core/native/build dotnet run \
+  --project sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
   --framework net11.0
 env -u LD_LIBRARY_PATH dotnet run --no-build \
-  --project integrations/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
+  --project sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj \
   --framework net11.0 -- --verify-native-fallback
 ```
 
