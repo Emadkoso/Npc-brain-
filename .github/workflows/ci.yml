@@ -50,6 +50,34 @@ jobs:
         run: |
           sh -n run_full_benchmark.sh
 
+  python-distribution-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel and source distribution
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build --sdist --wheel --outdir dist
+          python -m twine check dist/*
+          sha256sum dist/* | tee dist/SHA256SUMS.txt
+      - name: Install wheel in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/sentience-wheel-venv"
+          "$RUNNER_TEMP/sentience-wheel-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/sentience-wheel-venv/bin/python" -m pip install --no-deps dist/*.whl
+          "$RUNNER_TEMP/sentience-wheel-venv/bin/python" -c "from sentience import Brain; print('wheel import OK:', type(Brain()).__name__)"
+      - name: Upload verified distributions and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentience-python-distributions-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
   release-archive-install-smoke:
     runs-on: ubuntu-latest
     steps:
