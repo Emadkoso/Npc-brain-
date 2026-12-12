@@ -26,7 +26,7 @@
 
 ## Known verification limitations
 
-- PyPI/TestPyPI publication is pending; DNS prevented the previous TestPyPI validation attempt.
+- SENTIENCE 1.5.0 was successfully uploaded to TestPyPI via GitHub Actions Trusted Publishing. A clean-environment install check from TestPyPI is added to CI; installation verification remains pending until that job passes.
 - Unity runtime validation depends on an Editor and Play Mode environment.
 - Unity has source examples, but no existing-NPC scene runtime evidence.
 - Pending-action teardown is not demonstrated in an engine runtime.
@@ -37,7 +37,7 @@
 
 - إضافة بناء آلي لحزم wheel وsdist وفحص بياناتها الوصفية وحساب SHA-256 واختبار تثبيت wheel في بيئة معزولة.
 - إصلاح تنسيق رابط قائمة التحقق من الإصدار وتحديث بيان الإصدار وفق commit الدمج الفعلي.
-- النشر على PyPI وTestPyPI ما زال معلقًا؛ تعذر التحقق السابق على TestPyPI بسبب مشكلة DNS.
+- تم نشر SENTIENCE 1.5.0 بنجاح على TestPyPI باستخدام GitHub Actions Trusted Publishing؛ ويجري التحقق من تثبيتها في بيئة نظيفة عبر CI.
 - توحيد بيانات الإصدار وإضافة فحوصات آلية لها.
 - Unity هو المحرك المدعوم رسميًا الوحيد؛ مواد Unreal وGodot مجتمعية ومصدرية فقط، ولم تُتحقق أثناء التشغيل.
 - اعتماد ترخيص Apache-2.0 وأرشفة شروط الترخيص التجاري السابقة.
