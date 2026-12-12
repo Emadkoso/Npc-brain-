@@ -1,4 +1,8 @@
-# Limitations & Honest Scope (v1.2.0)
+# Limitations & Honest Scope (v1.5.0)
+
+## ملخص بالعربية
+
+يوضح هذا المستند حدود الأداء والتحقق والتكاملات المتاحة، ويميّز بين القياسات المختبرية والضمانات العملية. لا يوجد تحقق من تشغيل Unity أو محركات المجتمع في بيئة الاختبار هذه.
 
 1. **Python Marshaling Overhead vs. Native C++ Core**:
    - In the latest local `v12_native_benchmark` run, 1,000 NPCs measured **1,969 FPS** for full native steps and **4,280 FPS** for cached-fast calls. Python-to-C++ end-to-end results were **126–156 FPS** at 1,000 NPCs and **52.99 FPS** at 2,000 NPCs. Cached-fast skips full cognition only when the observation still supports a valid continuation; these are benchmark measurements, not cross-machine guarantees.
@@ -8,7 +12,7 @@
    - Fixed native planning to invalidate cached routes when newly observed hazards or overlays change route costs, use observed lethal-damage levels in hazard avoidance, and prioritize known energy caches at low energy.
    - The deterministic `ResourcePressure` scenario now completes **30/30 seeds (100%)**. Its map generator now preserves the designed safe crossing cells; the previous `33.3%` figure included seeds where random walls unintentionally sealed the only non-lethal crossing, so the two results are not directly comparable.
 3. **Engine-Level Compilation Pending**:
-   - The portable C# cognitive core and native ABI bindings compile against `.NET Standard 2.1` with zero warnings; C# smoke checks for cache diversion and hazard replanning pass. Unity Editor/Play Mode, the Unity-specific `MonoBehaviour` scripts, Unreal Engine 5 (`SentienceUE5`), and Godot 4 (`SentienceGDExtension`) remain `IMPLEMENTED BUT NOT FULLY VERIFIED` because Unity, UnrealBuildTool, and Godot are unavailable here. C ABI struct byte sizes (`32B` / `24B` / `48B` / `40B`) were verified programmatically.
+   - The portable C# cognitive core and native ABI bindings compile against `.NET Standard 2.1` with zero warnings; C# smoke checks for cache diversion and hazard replanning pass. Unity Editor/Play Mode and the Unity-specific `MonoBehaviour` scripts remain unverified because Unity is unavailable here. Unreal Engine 5 (`SentienceUE5`) and Godot 4 (`SentienceGDExtension`) are community-maintained, source-level only, and have no runtime verification; they are not officially supported. C ABI struct byte sizes (`32B` / `24B` / `48B` / `40B`) were verified programmatically.
 4. **Structured Signs Only**: Deception detection works strictly on structured `SignClaim(kind, x, y)` perceptions, not natural-language dialogue.
 5. **Operational Telemetry Only**: `stress`, `confidence`, `uncertainty`, `meta_awareness`, and `self_model` are strictly engineering control/telemetry variables, not claims of subjective experience.
-6. **License and Repository Visibility Need Reconciliation**: The repository is publicly visible while `LICENSE_COMMERCIAL.txt` prohibits public redistribution of source. Resolve the intended source-availability and licensing model before distributing or selling the SDK.
+6. **License**: The SDK is licensed under Apache-2.0 in `LICENSE`. The previous proprietary terms are preserved as historical material in `archive/LICENSE_COMMERCIAL.txt`.

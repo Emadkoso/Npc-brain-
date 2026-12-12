@@ -1,9 +1,13 @@
 # ABI and Decision Lifecycle Reference
 
+## ملخص بالعربية
+
+يوثق هذا المرجع تخطيط ABI وحالات القرار والتغذية الراجعة ودورة حياة الموارد. يجب تسلسل استدعاءات المقبض الواحد وإبلاغ النواة بنتيجة الفعل الفعلية.
+
 ## ABI v1
 
 The additive Universal NPC Adapter ABI is declared in
-`native/include/sentience_c_api.h`. ABI version macros are
+`sentience/core/native/include/sentience_c_api.h`. ABI version macros are
 `SENTIENCE_ADAPTER_ABI_MAJOR` and `SENTIENCE_ADAPTER_ABI_MINOR`. Existing
 `sentience_brain_*` declarations remain present.
 
@@ -52,7 +56,7 @@ but engine-level pending tracking and teardown draining are not yet proven.
 
 ## Current tested evidence
 
-`native/tests/adapter_consumer.c` is a C consumer of the public interface. It
+`sentience/core/native/tests/adapter_consumer.c` is a C consumer of the public interface. It
 tests multiple decision IDs, supersession, cancellation followed by actual
 completion, out-of-order feedback, duplicates, unknown IDs, save/load, old C
 API compatibility, independent handles, and repeated native lifecycle.
@@ -60,8 +64,8 @@ API compatibility, independent handles, and repeated native lifecycle.
 Run:
 
 ```sh
-make -C native test test-asan
+make -C sentience/core/native test test-asan
 ```
 
-This does not test Unity, Unreal, Godot, asynchronous game callbacks, or safe
+This does not test Unity runtime behavior, asynchronous game callbacks, or safe
 engine-object destruction while actions are active.

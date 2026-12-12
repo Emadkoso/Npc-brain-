@@ -1,5 +1,9 @@
 # EXPERIMENT_LOG.md
 
+## ملخص بالعربية
+
+يسجل هذا الملف نتائج تجارب وقياسات تاريخية وإصلاحات مرتبطة بها. النتائج تخص إعدادات الاختبار المذكورة ولا تمثل ضمانًا للأداء أو تحققًا لتكامل محرك.
+
 Append-only engineering & experimental log.
 
 | Date | Version | Hypothesis | Experiment | Result | Failure / Issue | Fix | Decision |

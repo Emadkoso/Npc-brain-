@@ -1,6 +1,24 @@
-# SENTIENCE v1.2 API Reference
+# SENTIENCE v1.5 API Reference
+
+## ملخص بالعربية
+
+يوثق هذا المرجع واجهات Python والأنواع الأساسية والجسر الأصلي. تعتمد القرارات على مدخلات اللعبة؛ وتظل الحركة والتحقق من الأفعال مسؤولية اللعبة.
 
 Zero-dependency cognitive SDK (`sentience`). Works locally with Python 3.9+ standard library only.
+
+## Beginner API: `Brain(personality="neutral")`
+
+The beginner-friendly deterministic API accepts text events:
+
+- `observe(event: str)` stores the latest event.
+- `think() -> dict` returns `action`, `confidence`, `reasoning`, and `evidence`.
+- `act(decision)` marks that decision as handed to the application. It does
+  not execute movement or game actions.
+- `audit_trail() -> list` returns detached, ordered decision records.
+
+`from sentience import Brain, observe, think, act` also exposes functional
+wrappers. The quickstart's rule policy is deliberately small and offline; it
+does not interpret arbitrary natural language.
 
 ## Core Classes
 
@@ -29,7 +47,7 @@ Zero-dependency cognitive SDK (`sentience`). Works locally with Python 3.9+ stan
 - **`step_all(observations: Dict[str, WorldObservation], tick: int)`**: Runs full `brain.step()` on scheduled buckets or whenever a critical event, route-relevant observation change, goal change, or low-energy cache decision occurs; reuses valid cached A* paths otherwise.
 
 ### Native C++17 Bridge
-- Build the shared library with `make -C native`.
+- Build the shared library with `make -C sentience/core/native`.
 - **`NativeNPCBrain(seed=0, max_energy=100.0, budget=None, lite_mode=False)`**: Uses the C++ core through the C ABI and Python `ctypes`.
 - **`step(obs, use_cached_fast=False)`**: Requests a cached continuation when enabled. The native core falls back to a full step if the goal, energy-critical state, action event, or visible route-relevant map changes invalidate that continuation.
 - **`NativeBatchRunner(count, seed_base=0, lite_mode=False, cells_per_npc=49)`**: Steps a fixed crowd with batch or frame-sliced calls.

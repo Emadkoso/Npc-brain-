@@ -4,5 +4,5 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
-integrations/unity/portable_build_check/bin/
-integrations/unity/portable_build_check/obj/
+sentience/bridges/unity/portable_build_check/bin/
+sentience/bridges/unity/portable_build_check/obj/

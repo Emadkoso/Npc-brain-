@@ -6,7 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from integrations.python_headless.runner import process_json_line
+from examples.python.headless.runner import process_json_line
 from sentience.beliefs import BeliefStore
 from sentience.brain import NPCBrain
 from sentience.meta import MetaMonitor

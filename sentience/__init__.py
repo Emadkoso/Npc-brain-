@@ -1,8 +1,9 @@
 """SENTIENCE — Game NPC Cognitive SDK (zero external runtime dependencies)."""
 
 from sentience.anti_stuck import AntiStuckMonitor
+from sentience.audit import AuditTrail
 from sentience.beliefs import BeliefStore, EvidenceTracker
-from sentience.brain import NPCBrain
+from sentience.brain import Brain, NPCBrain, act, observe, think
 from sentience.scheduler import StaggeredScheduler
 from sentience.homeostasis import HomeostasisController, HomeostasisState
 from sentience.meta import MetaIntervention, MetaMonitor
@@ -45,7 +46,7 @@ from sentience.tii import (
     Decision,
 )
 
-__version__ = "1.2.0"
+__version__ = "1.5.0"
 
 __all__ = [
     "TIIEngine",
@@ -66,6 +67,11 @@ __all__ = [
     "Prediction",
     "Decision",
     "NPCBrain",
+    "Brain",
+    "AuditTrail",
+    "observe",
+    "think",
+    "act",
     "NativeNPCBrain",
     "NativeBatchRunner",
     "is_native_available",

@@ -1,5 +1,12 @@
 # Universal NPC Integration Architecture
 
+Unity is the only officially supported engine. Unreal and Godot rows describe
+community-maintained, source-level material without runtime verification.
+
+## ملخص بالعربية
+
+يوضح هذا المستند حدود ربط الملاحظات والقرارات والتنفيذ مع NPC موجود. اللعبة مسؤولة عن التحقق من الأفعال وتنفيذها وإرسال نتيجة التنفيذ الفعلية. Unity هو المحرك المدعوم رسميًا الوحيد.
+
 ## Boundary
 
 ```text
