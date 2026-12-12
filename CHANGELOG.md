@@ -17,6 +17,7 @@
 
 ## Known verification limitations
 
+- PyPI/TestPyPI publication is pending; DNS prevented TestPyPI validation.
 - Unity runtime validation depends on engine toolchains that are not available
   in this verification environment.
 - Unity has source examples, but no existing-NPC scene runtime evidence.
@@ -26,6 +27,7 @@
 
 ### الإصدار 1.5.0
 
+- النشر على PyPI وTestPyPI معلّق؛ تعذر التحقق على TestPyPI بسبب مشكلة DNS.
 - توحيد بيانات الإصدار وإضافة فحوصات آلية لها.
 - Unity هو المحرك المدعوم رسميًا الوحيد؛ مواد Unreal وGodot مجتمعية ومصدرية فقط، ولم تُتحقق أثناء التشغيل.
 - نُقلت تكاملات المجتمع والشفرة الأصلية والأمثلة إلى مجلدات توضّح نطاق الدعم.
