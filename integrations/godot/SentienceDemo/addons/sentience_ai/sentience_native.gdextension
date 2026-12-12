@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol = "sentience_gdext_init"
+compatibility_minimum = "4.3"
+
+[libraries]
+linux.debug.x86_64 = "res://addons/sentience_ai/bin/libsentience_gdext.linux.debug.x86_64.so"
+linux.release.x86_64 = "res://addons/sentience_ai/bin/libsentience_gdext.linux.release.x86_64.so"
+windows.debug.x86_64 = "res://addons/sentience_ai/bin/sentience_gdext.windows.debug.x86_64.dll"
+windows.release.x86_64 = "res://addons/sentience_ai/bin/sentience_gdext.windows.release.x86_64.dll"

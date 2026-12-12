@@ -155,6 +155,82 @@ typedef struct SentienceBrainStats {
 } SentienceBrainStats;
 
 typedef struct SentienceBrainHandle SentienceBrainHandle;
+typedef struct SentienceAdapterHandle SentienceAdapterHandle;
+
+/*
+ * Additive Universal NPC Adapter ABI. Existing sentience_brain_* declarations
+ * remain unchanged. Input pointers are borrowed for the duration of a call;
+ * output storage and save buffers are owned by the caller.
+ */
+#define SENTIENCE_ADAPTER_ABI_MAJOR 1u
+#define SENTIENCE_ADAPTER_ABI_MINOR 0u
+
+typedef enum SentienceStatus {
+    SENTIENCE_STATUS_OK = 0,
+    SENTIENCE_STATUS_INVALID_ARGUMENT = 1,
+    SENTIENCE_STATUS_ABI_MISMATCH = 2,
+    SENTIENCE_STATUS_STRUCT_TOO_SMALL = 3,
+    SENTIENCE_STATUS_INVALID_STATE = 4,
+    SENTIENCE_STATUS_STALE_OBSERVATION = 5,
+    SENTIENCE_STATUS_UNKNOWN_DECISION = 6,
+    SENTIENCE_STATUS_DUPLICATE_FEEDBACK = 7,
+    SENTIENCE_STATUS_INVALID_TRANSITION = 8,
+    SENTIENCE_STATUS_BUFFER_TOO_SMALL = 9,
+    SENTIENCE_STATUS_UNSUPPORTED_STATE_VERSION = 10,
+    SENTIENCE_STATUS_CORRUPT_STATE = 11,
+    SENTIENCE_STATUS_ALLOCATION_FAILURE = 12
+} SentienceStatus;
+
+typedef struct SentienceDecisionId {
+    uint64_t high;
+    uint64_t low;
+} SentienceDecisionId;
+
+typedef struct SentienceAdapterConfig {
+    uint32_t struct_size;
+    uint32_t abi_major;
+    uint64_t seed;
+    float max_energy;
+    SentienceBudgetConfig budget;
+    uint8_t reserved[4];
+} SentienceAdapterConfig;
+
+typedef struct SentienceAdapterObservation {
+    uint32_t struct_size;
+    uint32_t abi_major;
+    uint64_t observation_sequence;
+    SentienceDecisionId caused_by_decision;
+    uint8_t has_caused_by_decision;
+    uint8_t reserved[7];
+    SentienceObservationInput world;
+} SentienceAdapterObservation;
+
+typedef struct SentienceAdapterDecision {
+    uint32_t struct_size;
+    uint32_t abi_major;
+    SentienceDecisionId decision_id;
+    SentienceDecisionId supersedes_decision_id;
+    uint64_t observation_sequence;
+    uint8_t has_superseded_decision;
+    uint8_t reserved[7];
+    SentienceCommandOutput command;
+} SentienceAdapterDecision;
+
+typedef enum SentienceFeedbackStatus {
+    SENTIENCE_FEEDBACK_ACCEPTED = 0,
+    SENTIENCE_FEEDBACK_REJECTED = 1,
+    SENTIENCE_FEEDBACK_COMPLETED = 2,
+    SENTIENCE_FEEDBACK_INTERRUPTED = 3,
+    SENTIENCE_FEEDBACK_FAILED = 4
+} SentienceFeedbackStatus;
+
+typedef struct SentienceAdapterFeedback {
+    uint32_t struct_size;
+    uint32_t abi_major;
+    SentienceDecisionId decision_id;
+    uint32_t status;
+    uint32_t reserved;
+} SentienceAdapterFeedback;
 
 /* Lifecycle */
 SENTIENCE_API SentienceBudgetConfig sentience_default_config(void);
@@ -201,6 +277,43 @@ SENTIENCE_API int32_t sentience_brain_step_batch_sliced(
 /* Debug inspection */
 SENTIENCE_API void sentience_brain_get_stats(const SentienceBrainHandle* brain, SentienceBrainStats* out_stats);
 SENTIENCE_API float sentience_brain_get_source_trust(const SentienceBrainHandle* brain, int32_t source_id);
+
+/* Universal NPC Adapter lifecycle. A handle belongs to exactly one NPC. */
+SENTIENCE_API uint32_t sentience_adapter_get_abi_version(void);
+SENTIENCE_API SentienceStatus sentience_adapter_create(
+    const SentienceAdapterConfig* config,
+    SentienceAdapterHandle** out_adapter
+);
+SENTIENCE_API SentienceStatus sentience_adapter_observe(
+    SentienceAdapterHandle* adapter,
+    const SentienceAdapterObservation* observation
+);
+SENTIENCE_API SentienceStatus sentience_adapter_decide(
+    SentienceAdapterHandle* adapter,
+    SentienceAdapterDecision* out_decision
+);
+SENTIENCE_API SentienceStatus sentience_adapter_request_cancel(
+    SentienceAdapterHandle* adapter,
+    SentienceDecisionId decision_id
+);
+SENTIENCE_API SentienceStatus sentience_adapter_feedback(
+    SentienceAdapterHandle* adapter,
+    const SentienceAdapterFeedback* feedback
+);
+SENTIENCE_API SentienceStatus sentience_adapter_save(
+    const SentienceAdapterHandle* adapter,
+    uint8_t* buffer,
+    uint64_t buffer_capacity,
+    uint64_t* out_required_size
+);
+SENTIENCE_API SentienceStatus sentience_adapter_load(
+    const uint8_t* buffer,
+    uint64_t buffer_size,
+    SentienceAdapterHandle** out_adapter
+);
+SENTIENCE_API SentienceStatus sentience_adapter_destroy(
+    SentienceAdapterHandle** adapter
+);
 
 #ifdef __cplusplus
 }
