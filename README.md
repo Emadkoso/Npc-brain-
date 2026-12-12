@@ -11,6 +11,12 @@ A **zero-dependency** (`stdlib` only for Python 3.9+, `.NET Standard 2.1` for Un
 
 ## Documentation & Quickstart
 - **API Reference**: `docs/API_REFERENCE.md`
+- **Universal NPC Adapter ABI**: `docs/UNIVERSAL_NPC_ADAPTER.md`
+- **Production Integration Status**: `docs/PRODUCTION_INTEGRATION.md`
+- **Known Limitations & Compatibility**: `docs/KNOWN_LIMITATIONS.md`
+- **ABI & Decision Lifecycle**: `docs/ABI_LIFECYCLE_REFERENCE.md`
+- **Performance Evidence**: `docs/PERFORMANCE_SCALABILITY_REPORT.md`
+- **Engine Existing-NPC Tutorials**: `docs/UNITY_EXISTING_NPC_TUTORIAL.md`, `docs/UNREAL_EXISTING_NPC_TUTORIAL.md`, `docs/GODOT_EXISTING_NPC_TUTORIAL.md`
 - **Engine Quickstarts & Troubleshooting**: `docs/QUICKSTART_ENGINES.md`
 - **Honest Limitations**: `docs/LIMITATIONS.md`
 - **Unity Demo Project**: `integrations/unity/SentienceDemo/` (`IMPLEMENTED BUT NOT FULLY VERIFIED`)

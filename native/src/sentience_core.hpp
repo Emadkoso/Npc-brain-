@@ -196,6 +196,7 @@ public:
     FlatCoordMap<BeliefCell> cells;
 
 private:
+    friend class BrainInstance;
     SentienceBudgetConfig budget_;
     std::vector<SourceTrust> sources_; /* indexed by small source_id, fallback if >= size */
     struct ConsolidateItem {
@@ -238,6 +239,7 @@ public:
     bool is_stuck() const noexcept { return stuck_flag_; }
 
 private:
+    friend class BrainInstance;
     static constexpr int32_t HISTORY_CAP = 8;
     static constexpr int32_t BLACKLIST_CAP = 16;
     uint64_t pos_history_[HISTORY_CAP]{};
@@ -325,6 +327,7 @@ public:
     int32_t total_nodes_expanded = 0;
 
 private:
+    friend class BrainInstance;
     struct SearchSlot {
         uint64_t key = 0;
         uint32_t gen = 0;
@@ -361,8 +364,13 @@ public:
     BrainInstance(uint64_t seed, float max_energy, const SentienceBudgetConfig& cfg);
 
     void reset_episode(float max_energy, uint8_t preserve_sources);
+    bool serialize_state(std::vector<uint8_t>& out) const;
+    bool deserialize_state(const uint8_t* data, size_t size);
+    void observe(const SentienceObservationInput& obs, bool evaluate_prediction = true);
+    void decide(const SentienceObservationInput& obs, SentienceCommandOutput& out_cmd);
     void step(const SentienceObservationInput& obs, SentienceCommandOutput& out_cmd);
     void step_cached_fast(const SentienceObservationInput& obs, SentienceCommandOutput& out_cmd);
+    void invalidate_prediction() noexcept { last_pred_.valid = false; }
     void get_stats(SentienceBrainStats& out_stats) const noexcept;
     float get_source_trust(int32_t source_id) const noexcept;
 
@@ -379,6 +387,7 @@ private:
     int32_t total_ticks_ = 0;
     int32_t false_trust_count_ = 0;
     float last_energy_ = 100.0f;
+    int32_t last_contradictions_ = 0;
 
     float compute_local_unknown_ratio(int32_t px, int32_t py, int32_t vis_count) const noexcept;
     void record_prediction(int32_t step, uint8_t action, int32_t px, int32_t py, int32_t nx, int32_t ny, bool has_key) noexcept;

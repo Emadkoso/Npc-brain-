@@ -8,6 +8,8 @@
   <ItemGroup>
     <Compile Include="../SentienceCognitiveAI/Runtime/Core/*.cs" />
     <Compile Include="../SentienceCognitiveAI/Runtime/Native/SentienceNativeInterop.cs" />
+    <Compile Include="../SentienceCognitiveAI/Runtime/Native/SentienceAdapterInterop.cs" />
+    <Compile Include="../SentienceCognitiveAI/Runtime/Integration/*.cs" />
     <Compile Include="Program.cs" Condition="'$(TargetFramework)' == 'net11.0'" />
   </ItemGroup>
 </Project>
