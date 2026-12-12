@@ -2,7 +2,7 @@ name: SENTIENCE CI
 
 on:
   push:
-    branches: [ main, sentience-v1.1-real-game-validation, sentience-v1.5-universal-npc-integration ]
+    branches: [ main, sentience-v1.1-real-game-validation, sentience-v1.5-universal-npc-integration, upgraded-adventure, sentience-v1.5.0-release-fixes ]
   pull_request:
     branches: [ main ]
 
@@ -49,6 +49,28 @@ jobs:
       - name: Check documentation & version consistency
         run: |
           sh -n run_full_benchmark.sh
+
+  release-archive-install-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build clean release archive
+        run: |
+          sh scripts/package_release_candidate.sh
+          test -f dist/sentience-1.5.0/pyproject.toml
+          test -f dist/sentience-1.5.0/LICENSE
+          test -f dist/sentience-1.5.0/NOTICE
+          test -f dist/sentience-1.5.0/sentience/__init__.py
+      - name: Install archive in isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/sentience-archive-venv"
+          "$RUNNER_TEMP/sentience-archive-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/sentience-archive-venv/bin/python" -m pip install --no-deps "$PWD/dist/sentience-1.5.0"
+          "$RUNNER_TEMP/sentience-archive-venv/bin/python" -c "from sentience import Brain; b=Brain(); print('archive import OK:', type(b).__name__)"
 
   portable-unity-core:
     runs-on: ubuntu-latest
