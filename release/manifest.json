@@ -1,8 +1,8 @@
 {
   "name": "SENTIENCE",
   "version": "1.5.0",
-  "branch": "sentience-v1.5.0-release-fixes",
-  "base_commit": "8f612315297931749dfa927c7e75f0e852f266f8",
+  "branch": "sentience-v1.5.0-release-prep",
+  "base_commit": "d72b88ab721036b9ac42e565d46936f986d92f2a",
   "abi_major": 1,
   "abi_minor": 0,
   "commit_created": true,
@@ -19,5 +19,7 @@
     "obj/",
     "__pycache__/",
     ".pytest_cache/"
-  ]
+  ],
+  "release_status": "prepared_not_published",
+  "license": "Apache-2.0"
 }

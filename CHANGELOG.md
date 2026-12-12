@@ -2,6 +2,8 @@
 
 ## 1.5.0
 
+- Added the evidence-based 1.5.0 release checklist and corrected the release manifest to identify the actual preparation branch and main baseline.
+
 - Fixed release archive completeness by including `pyproject.toml`, rebuilding the output directory cleanly, and adding an isolated archive-install CI smoke test.
 - Included Apache-2.0 `LICENSE` and `NOTICE` files inside the standalone Unity UPM package.
 - Enabled push CI for the release candidate and repair branches; refreshed the release manifest without claiming publication readiness.
