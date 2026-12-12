@@ -1,13 +1,25 @@
 # SENTIENCE — Game NPC Cognitive SDK (v1.5.0)
 
-[![Tests](https://img.shields.io/badge/tests-63%2F63-brightgreen)]()
-[![Benchmark](https://img.shields.io/badge/benchmark-3360%20episodes-blue)]()
-[![License](https://img.shields.io/badge/license-Proprietary-orange)]()
+## Quickstart (English)
 
-A **zero-dependency** (`stdlib` only for Python 3.9+, `.NET Standard 2.1` for Unity) behavioral cognitive brain for game NPCs: partial-observability belief mapping, structured sign deception detection with claim aging, operational homeostasis, anti-stuck escape recovery, budgeted A*/BFS planning, prediction-error learning, save/load serialization, and meta-monitoring.
+Install after the package is published: `pip install sentience-npc`
 
-> **Deterministic & Bounded**: 100,000-tick single-NPC run confirmed `0.0 KB` process RSS growth between tick 10,000 and tick 100,000 (`291,868 KB` steady RSS).  
-> **Measured Python Throughput**: Results vary substantially with instrumentation and workload; the current full benchmark measured `32.8 FPS` at 200 NPCs over 50 ticks. See `docs/LIMITATIONS.md` for native and Python measurements and their conditions.
+```python
+from sentience import Brain
+
+brain = Brain(personality="cautious guard")
+brain.observe("a player approaches with a sword drawn")
+decision = brain.think()
+print(decision)
+brain.act(decision)
+print(brain.audit_trail())
+```
+
+Interactive demo: [`python -m sentience.demo`](sentience/demo.py).
+
+[![Tests](https://img.shields.io/badge/tests-77%2F77-brightgreen)]() [![Benchmark](https://img.shields.io/badge/benchmark-3360%20episodes-blue)]() [![License](https://img.shields.io/badge/license-Apache--2.0-blue)]()
+
+SENTIENCE provides a small deterministic, offline-first NPC decision API. The quickstart uses local keyword rules; it does not use a cloud service or an LLM.
 
 ## Documentation & Quickstart
 - **API Reference**: `docs/API_REFERENCE.md`
@@ -41,9 +53,52 @@ decision = tii.make_decision(
 )
 ```
 
+## When to use SENTIENCE
+
+Use the quickstart `Brain` API for small deterministic prototypes that need
+readable reasons and evidence. Use the existing `NPCBrain` and native adapter
+when you need the repository's richer grid navigation and cognitive state.
+SENTIENCE proposes decisions; your game remains responsible for validating and
+executing actions.
+
+## Comparison
+
+| Approach | Primary model | Difference from SENTIENCE |
+|---|---|---|
+| Behavior tree (BT) | Hand-authored branching and task execution | SENTIENCE exposes a deterministic decision plus evidence; it does not replace game action execution. |
+| GOAP | Goal planning over modeled actions and preconditions | SENTIENCE's quickstart is a compact event-to-decision policy, not a GOAP planner. |
+| LLM | Flexible language generation, often variable and/or remote | SENTIENCE is local and deterministic, with less natural-language understanding and no cloud or inference cost. |
+
 ## العربية
 
-SENTIENCE SDK مفتوح المصدر لبناء عقول سلوكية حتمية لشخصيات الألعاب. **Unity هو المحرك الوحيد المدعوم رسميًا**؛ وتكاملات Unreal وGodot مجتمعية ومصدرية فقط، دون تحقق وقت التشغيل. يعمل المحرك الأساسي محليًا، وتُسجّل القرارات في سجل قابل للفحص.
+### البدء السريع
+
+بعد نشر الحزمة: `pip install sentience-npc`
+
+```python
+from sentience import Brain
+
+brain = Brain(personality="cautious guard")
+brain.observe("a player approaches with a sword drawn")
+decision = brain.think()
+print(decision)
+brain.act(decision)
+print(brain.audit_trail())
+```
+
+التجربة التفاعلية: [`python -m sentience.demo`](sentience/demo.py). الحزمة لم تُنشر بعد على PyPI.
+
+### المفهوم والاستخدام
+
+يوفر SENTIENCE واجهة قرارات صغيرة وحتمية تعمل محليًا. يستخدم مثال البدء قواعد كلمات مفتاحية بسيطة، دون خدمة سحابية أو نموذج لغوي. استخدم واجهة `Brain` للنماذج الأولية؛ واستخدم `NPCBrain` والمحول الأصلي عند الحاجة إلى التنقل الشبكي والحالة المعرفية الأوسع. تظل اللعبة مسؤولة عن التحقق من الفعل وتنفيذه.
+
+| النهج | الفرق |
+|---|---|
+| Behavior Tree | تفرع ومهام يكتبها المطور؛ يقدم SENTIENCE قرارًا مع الدليل ولا يستبدل تنفيذ اللعبة. |
+| GOAP | تخطيط أهداف وشروط مسبقة؛ واجهة البدء في SENTIENCE سياسة حدث-إلى-قرار وليست مخطط GOAP. |
+| LLM | صياغة لغوية مرنة لكن قد تكون متغيرة أو سحابية؛ SENTIENCE محلي وحتمي لكنه أقل فهمًا للغة الطبيعية. |
+
+Unity هو المحرك الوحيد المدعوم رسميًا؛ وتكاملات Unreal وGodot مجتمعية ومصدرية فقط، دون تحقق وقت التشغيل.
 
 تتضمن الوثائق مرجع الواجهة، ودليل دمج Unity، والقيود المعروفة، ونتائج الأداء. راجع الروابط أعلاه. الإصدار الحالي هو **1.5.0**.
 

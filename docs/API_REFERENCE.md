@@ -6,6 +6,20 @@
 
 Zero-dependency cognitive SDK (`sentience`). Works locally with Python 3.9+ standard library only.
 
+## Beginner API: `Brain(personality="neutral")`
+
+The beginner-friendly deterministic API accepts text events:
+
+- `observe(event: str)` stores the latest event.
+- `think() -> dict` returns `action`, `confidence`, `reasoning`, and `evidence`.
+- `act(decision)` marks that decision as handed to the application. It does
+  not execute movement or game actions.
+- `audit_trail() -> list` returns detached, ordered decision records.
+
+`from sentience import Brain, observe, think, act` also exposes functional
+wrappers. The quickstart's rule policy is deliberately small and offline; it
+does not interpret arbitrary natural language.
+
 ## Core Classes
 
 ### `NPCBrain(seed=0, max_energy=100.0, budget=None, decision_log_path=None, prediction_log_path=None, persist_trust=True, thread_safe=False)`

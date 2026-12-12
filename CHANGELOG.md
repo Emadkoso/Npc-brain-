@@ -9,8 +9,10 @@
 - Added Unity pending-decision registry, shutdown interruption signaling, and
   fallback behavior for unavailable native libraries.
 - Added Unity NavMesh action-executor and observation-source source examples.
+- Added the beginner-facing deterministic Python `Brain` API, audit trail, interactive demo, and focused tests.
 - Archived Unreal and Godot integrations as community-maintained, source-level only; neither has runtime verification or official support.
 - Added production, ABI, lifecycle, engine, compatibility, and benchmark documentation.
+- Licensed the SDK under Apache-2.0; the previous proprietary terms are preserved in `archive/`.
 
 ## Known verification limitations
 
@@ -26,3 +28,5 @@
 - توحيد بيانات الإصدار وإضافة فحوصات آلية لها.
 - Unity هو المحرك المدعوم رسميًا الوحيد؛ مواد Unreal وGodot مجتمعية ومصدرية فقط، ولم تُتحقق أثناء التشغيل.
 - نُقلت تكاملات المجتمع والشفرة الأصلية والأمثلة إلى مجلدات توضّح نطاق الدعم.
+- اعتماد ترخيص Apache-2.0 وأرشفة شروط الترخيص التجاري السابقة.
+- إضافة واجهة Python حتمية مبسطة وسجل تدقيق وعرض طرفي واختبارات مركزة.

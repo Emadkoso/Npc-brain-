@@ -1,4 +1,4 @@
-// Copyright (c) 2026 ENTITY 8 / SENTIENCE Research. All Rights Reserved.
+// Copyright (c) 2026 ENTITY 8 / SENTIENCE Research. Licensed under the Apache License, Version 2.0.
 
 using UnityEditor;
 using UnityEngine;

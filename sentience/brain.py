@@ -9,15 +9,18 @@ from __future__ import annotations
 import json
 import math
 import random
+import re
 import sys
 import threading
 import time
 from collections import deque
 from contextlib import nullcontext
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 
 from sentience.anti_stuck import AntiStuckMonitor
+from sentience.audit import AuditTrail
 from sentience.beliefs import BeliefStore, PendingClaim
 from sentience.homeostasis import HomeostasisController
 from sentience.meta import MetaMonitor
@@ -953,3 +956,136 @@ class NPCBrain:
         brain.last_target = (int(lt[0]), int(lt[1])) if lt else None
         brain.total_ticks = int(data.get("total_ticks", 0))
         return brain
+
+
+class Brain:
+    """Small deterministic text-event interface for quick NPC prototypes."""
+
+    _THREAT_CUES = frozenset(
+        {
+            "attack",
+            "attacked",
+            "attacks",
+            "danger",
+            "dangerous",
+            "drawn",
+            "fight",
+            "fighting",
+            "gun",
+            "threat",
+            "threatening",
+            "weapon",
+            "sword",
+        }
+    )
+    _THEFT_CUES = frozenset(
+        {"rob", "robbed", "robbing", "steal", "stealing", "steals", "stole", "stolen", "theft"}
+    )
+    _APPROACH_CUES = frozenset({"approach", "approaches", "arrives", "hello", "waves"})
+    _ACTIONS = {
+        "guard": {"threat": "warn", "theft": "warn"},
+        "merchant": {"threat": "call_for_help", "theft": "confront"},
+        "child": {"threat": "flee", "theft": "tell_adult"},
+        "scholar": {"threat": "investigate", "theft": "investigate"},
+        "neutral": {"threat": "warn", "theft": "investigate"},
+    }
+
+    def __init__(self, personality: str = "neutral") -> None:
+        if not isinstance(personality, str):
+            raise TypeError("personality must be a string.")
+        if not personality.strip():
+            raise ValueError("personality must not be empty.")
+        self.personality = personality.strip()
+        self._personality_tokens = set(re.findall(r"[a-z0-9]+", personality.casefold()))
+        self._event: Optional[str] = None
+        self._pending_decision: Optional[Dict[str, Any]] = None
+        self._pending_record_id: Optional[int] = None
+        self._audit = AuditTrail()
+
+    def observe(self, event: str) -> None:
+        if not isinstance(event, str):
+            raise TypeError("event must be a string.")
+        if not event.strip():
+            raise ValueError("event must not be empty.")
+        self._event = event
+        self._pending_decision = None
+        self._pending_record_id = None
+
+    def think(self) -> Dict[str, Any]:
+        if self._event is None:
+            raise RuntimeError("Observe an event before asking the Brain to think.")
+
+        tokens = set(re.findall(r"[a-z0-9]+", self._event.casefold()))
+        threat_cues = sorted(tokens & self._THREAT_CUES)
+        theft_cues = sorted(tokens & self._THEFT_CUES)
+        approach_cues = sorted(tokens & self._APPROACH_CUES)
+        role = next(
+            (candidate for candidate in ("guard", "merchant", "child", "scholar") if candidate in self._personality_tokens),
+            "neutral",
+        )
+
+        if threat_cues:
+            category = "threat"
+            matched_cues = threat_cues
+            confidence = 0.87
+            reasoning = f"Threat cues ({', '.join(threat_cues)}) activate the {role} response."
+            action = self._ACTIONS[role]["threat"]
+        elif theft_cues:
+            category = "theft"
+            matched_cues = theft_cues
+            confidence = 0.91
+            reasoning = f"Theft cues ({', '.join(theft_cues)}) activate the {role} response."
+            action = self._ACTIONS[role]["theft"]
+        elif approach_cues:
+            category = "approach"
+            matched_cues = approach_cues
+            confidence = 0.72
+            reasoning = "A social approach was observed; use a neutral greeting."
+            action = "greet"
+        else:
+            category = "unknown"
+            matched_cues = []
+            confidence = 0.55
+            reasoning = "No configured event cue matched; use the conservative observe action."
+            action = "observe"
+
+        evidence = [self._event]
+        if matched_cues:
+            evidence.append(f"Matched {category} cues: {', '.join(matched_cues)}")
+        decision = {
+            "action": action,
+            "confidence": confidence,
+            "reasoning": [reasoning],
+            "evidence": evidence,
+        }
+        self._pending_decision = decision
+        self._pending_record_id = self._audit.record_decision(self._event, decision)
+        return deepcopy(decision)
+
+    def act(self, decision: Dict[str, Any]) -> None:
+        if not isinstance(decision, dict):
+            raise TypeError("decision must be the dictionary returned by think().")
+        if self._pending_decision is None or self._pending_record_id is None:
+            raise RuntimeError("Think about an event before acting on its decision.")
+        if decision != self._pending_decision:
+            raise ValueError("decision does not match the latest pending decision.")
+
+        self._audit.mark_acted(self._pending_record_id)
+        self._pending_decision = None
+        self._pending_record_id = None
+
+    def audit_trail(self) -> List[Dict[str, Any]]:
+        """Return a detached list of decisions and their action status."""
+        return self._audit.to_list()
+
+
+def observe(brain: Brain, event: str) -> None:
+    brain.observe(event)
+
+
+def think(brain: Brain) -> Dict[str, Any]:
+    return brain.think()
+
+
+def act(brain: Brain, decision: Dict[str, Any]) -> None:
+    brain.act(decision)

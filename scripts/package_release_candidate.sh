@@ -22,7 +22,7 @@ tar \
   --exclude='*.tmp' \
   -C "$ROOT" \
   -cf - \
-  archive docs examples sentience scripts CHANGELOG.md LICENSE_COMMERCIAL.txt Makefile README.md release/manifest.json |
+  archive docs examples sentience scripts CHANGELOG.md LICENSE NOTICE Makefile README.md release/manifest.json |
   tar -C "$OUT" -xf -
 
 printf 'Release package prepared at %s\n' "$OUT"
