@@ -64,6 +64,13 @@ when you need the repository's richer grid navigation and cognitive state.
 SENTIENCE proposes decisions; your game remains responsible for validating and
 executing actions.
 
+For the starter `Brain` API, `audit_trail()` is historical: `decided` means a
+decision was generated, not that it is still actionable. Calling `think()` again
+supersedes the previous decision for `act()`; only the latest decision for the
+current observation can be acted on. Older records remain in history as `decided`.
+`act()` records acceptance in the audit trail; it does not move an NPC or execute
+a game-side action.
+
 ## Comparison
 
 | Approach | Primary model | Difference from SENTIENCE |
