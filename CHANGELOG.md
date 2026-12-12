@@ -2,6 +2,11 @@
 
 ## 1.5.0
 
+- Fixed release archive completeness by including `pyproject.toml`, rebuilding the output directory cleanly, and adding an isolated archive-install CI smoke test.
+- Included Apache-2.0 `LICENSE` and `NOTICE` files inside the standalone Unity UPM package.
+- Enabled push CI for the release candidate and repair branches; refreshed the release manifest without claiming publication readiness.
+- Clarified that the starter `Brain` audit trail is historical and that `decided` does not mean an action is still pending.
+
 - Added a public Universal NPC Adapter lifecycle around an opaque per-NPC C handle.
 - Added unique decision IDs, supersession, cancellation, and terminal feedback states.
 - Added independent native adapter handles and save/load state support.
