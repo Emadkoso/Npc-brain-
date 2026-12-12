@@ -4,6 +4,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 OUT="$ROOT/dist/sentience-1.5.0"
 
+rm -rf "$OUT"
 mkdir -p "$OUT"
 
 tar \
@@ -22,7 +23,7 @@ tar \
   --exclude='*.tmp' \
   -C "$ROOT" \
   -cf - \
-  archive docs examples sentience scripts CHANGELOG.md LICENSE NOTICE Makefile README.md release/manifest.json |
+  archive docs examples sentience scripts CHANGELOG.md LICENSE NOTICE Makefile README.md pyproject.toml release/manifest.json |
   tar -C "$OUT" -xf -
 
 printf 'Release package prepared at %s\n' "$OUT"
