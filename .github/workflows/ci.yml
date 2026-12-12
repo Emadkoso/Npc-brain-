@@ -116,3 +116,16 @@ jobs:
         run: |
           LD_LIBRARY_PATH=sentience/core/native/build dotnet run --project sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework net11.0
           env -u LD_LIBRARY_PATH dotnet run --no-build --project sentience/bridges/unity/portable_build_check/Sentience.PortableBuildCheck.csproj --framework net11.0 -- --verify-native-fallback
+  testpypi-install-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install published SENTIENCE from TestPyPI in a clean environment
+        run: |
+          python -m venv "$RUNNER_TEMP/sentience-testpypi-venv"
+          "$RUNNER_TEMP/sentience-testpypi-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/sentience-testpypi-venv/bin/python" -m pip install --no-deps --index-url https://test.pypi.org/simple/ "sentience-npc==1.5.0"
+          "$RUNNER_TEMP/sentience-testpypi-venv/bin/python" -c "from importlib.metadata import version; from sentience import Brain; assert version('sentience-npc') == '1.5.0'; print('TestPyPI install OK:', version('sentience-npc'), type(Brain()).__name__)"
