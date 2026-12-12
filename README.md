@@ -1,5 +1,7 @@
 # SENTIENCE — Game NPC Cognitive SDK (v1.5.0)
 
+> **Offline, Deterministic NPC AI (No LLM / No Cloud API Cost / Zero GPU Overhead)** — A modular C++17 & Python alternative to hand-authored Behavior Trees and GOAP for Unity, simulation, strategy, and survival games. Built for predictable frame budgets, auditable decisions, belief revision, and deception filtering.
+
 ## Quickstart (English)
 
 Install after the package is published: `pip install sentience-npc`
