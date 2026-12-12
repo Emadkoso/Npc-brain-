@@ -25,7 +25,8 @@ Interactive demo: [`python -m sentience.demo`](sentience/demo.py).
 SENTIENCE provides a small deterministic, offline-first NPC decision API. The quickstart uses local keyword rules; it does not use a cloud service or an LLM.
 
 ## Documentation & Quickstart
-- **Release readiness checklist**: `release/RELEASE_CHECKLIST.md`\n- **API Reference**: `docs/API_REFERENCE.md`
+- **Release readiness checklist**: `release/RELEASE_CHECKLIST.md`
+- **API Reference**: `docs/API_REFERENCE.md`
 - **Universal NPC Adapter ABI**: `docs/UNIVERSAL_NPC_ADAPTER.md`
 - **Production Integration Status**: `docs/PRODUCTION_INTEGRATION.md`
 - **Known Limitations & Compatibility**: `docs/KNOWN_LIMITATIONS.md`

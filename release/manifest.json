@@ -1,8 +1,8 @@
 {
   "name": "SENTIENCE",
   "version": "1.5.0",
-  "branch": "sentience-v1.5.0-release-prep",
-  "base_commit": "d72b88ab721036b9ac42e565d46936f986d92f2a",
+  "branch": "main",
+  "release_commit": "6deb03e554b577696602164cb0c47b041f558299",
   "abi_major": 1,
   "abi_minor": 0,
   "commit_created": true,

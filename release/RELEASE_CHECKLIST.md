@@ -6,18 +6,18 @@ This document is the release gate for the Apache-2.0 distribution. A checked ite
 
 - [x] Repository license metadata identifies Apache-2.0.
 - [x] Root `LICENSE` contains Apache License 2.0.
-- [x] Root `NOTICE` states the current distribution license and clarifies that the archived proprietary terms are historical only.
+- [x] Root `NOTICE` states the current distribution license and clarifies that archived proprietary terms are historical only.
 - [x] Unity UPM package includes its own `LICENSE` and `NOTICE`.
 - [x] Source archive includes `pyproject.toml`, `LICENSE`, and `NOTICE`.
 - [x] CI archive smoke test installs the generated source archive into an isolated virtual environment.
 - [x] Release version is consistently set to 1.5.0 by `make check-version`.
-- [x] CI run for merge commit `d72b88ab721036b9ac42e565d46936f986d92f2a` completed successfully (6/6 jobs).
+- [x] CI for merge commit `6deb03e554b577696602164cb0c47b041f558299` completed successfully: 6/6 jobs, including Python 3.9–3.12, native adapter lifecycle/ASan, examples, benchmark/scalability smoke checks, archive installation, and portable Unity core build/test.
 
 ## Still blocking a fully verified public release
 
 - [ ] Build a fresh source archive from the exact release commit and retain its SHA-256.
 - [ ] Build wheel and sdist from the exact release commit; inspect contents and metadata.
-- [ ] Confirm TestPyPI Trusted Publishing environment and run the manual TestPyPI workflow. Prior attempt was blocked by DNS; no successful TestPyPI upload is recorded.
+- [ ] Confirm TestPyPI Trusted Publishing environment and run the manual TestPyPI workflow. A prior attempt was blocked by DNS; no successful TestPyPI upload is recorded.
 - [ ] Install the TestPyPI artifact in a clean environment and run import/API smoke tests.
 - [ ] Validate the Unity package inside the Unity Editor and a Play Mode scene with an existing NPC. Portable .NET compilation is not Unity Editor runtime validation.
 - [ ] Keep Unreal and Godot explicitly marked source-only until each engine has a runtime integration test.
