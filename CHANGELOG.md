@@ -6,6 +6,7 @@
 - Reject boolean values in QMS-METHQAL weight matrices and Al-Mizan numeric thresholds instead of silently coercing them to floats.
 
 - Add explicit host-supplied evidence stances so verified agreement and contradiction are distinguished without inferring semantics from quote text.
+- Add the stdlib-only BurhanGate facade with deterministic verdicts, optional QMS-METHQAL drift blocking, process-local SHA-256 receipts, reset isolation, tests, demo, and limitations documentation.
 
 
 - Reject boolean values in QMS-METHQAL deviation and external vectors before numeric conversion; add regression tests for both paths.

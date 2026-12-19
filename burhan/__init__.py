@@ -2,6 +2,7 @@
 
 from burhan.al_mizan import AlMizanGovernance, EvidenceAssessment, EvidenceDecision, EvidenceItem
 from burhan.qms_methqal import QMSMethqal
+from burhan.gate import BurhanGate, GateDecision, GateVerdict
 from burhan.verification import SemanticVerdict, make_llm_semantic_checker, verify
 from burhan.embodied import EmbodiedDecision, EmbodiedFeedback, EmbodiedObservation, UniversalEmbodiedAdapter
 from burhan.covenant import CovenantAuditEvent, CovenantKernel, CovenantVerdict
@@ -40,7 +41,7 @@ AgentBrain = UniversalAgentBrain
 from burhan.truth.verifier import TruthVerifier
 
 __all__ = [
-    "AgentBrain", "QMSMethqal", "TruthVerifier", "CovenantKernel", "CovenantVerdict",
+    "AgentBrain", "QMSMethqal", "BurhanGate", "GateDecision", "GateVerdict", "TruthVerifier", "CovenantKernel", "CovenantVerdict",
     "CovenantAuditEvent", "SQLiteAuditStore", "UniversalEmbodiedAdapter",
     "EmbodiedObservation", "EmbodiedDecision", "EmbodiedFeedback",
     "AlMizanGovernance", "EvidenceAssessment", "EvidenceDecision", "EvidenceItem",
