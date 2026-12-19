@@ -8,8 +8,11 @@ from burhan.al_mizan import (
 )
 
 
-def item(eid="e1", confidence=0.95, verified=True, superseded=False):
-    return EvidenceItem(eid, "source:" + eid, "supporting quote", confidence, verified, superseded)
+def item(eid="e1", confidence=0.95, verified=True, superseded=False, stance="unknown", quote="supporting quote"):
+    return EvidenceItem(
+        eid, "source:" + eid, quote, confidence, verified, superseded,
+        stance=stance,
+    )
 
 
 def test_accepts_current_verified_evidence():
@@ -34,6 +37,65 @@ def test_abstains_on_superseded_or_low_confidence_evidence():
     ])
     assert result.decision is EvidenceDecision.ABSTAIN
     assert result.rejected_count == 2
+
+
+def test_two_close_verified_supporting_sources_are_accepted():
+    result = AlMizanGovernance(min_margin=0.1).assess([
+        item("a", confidence=0.92, stance="support"),
+        item("b", confidence=0.90, stance="support"),
+    ])
+    assert result.decision is EvidenceDecision.ACCEPT
+    assert result.selected.evidence_id == "a"
+    assert result.reason == "multiple_verified_support_stances_agree"
+
+
+def test_paraphrased_agreeing_sources_are_accepted_by_host_stance():
+    result = AlMizanGovernance(min_margin=0.1).assess([
+        item("a", confidence=0.91, stance="support", quote="The service is available."),
+        item("b", confidence=0.90, stance="support", quote="Users can access the service now."),
+    ])
+    assert result.decision is EvidenceDecision.ACCEPT
+    assert result.eligible_count == 2
+
+
+def test_verified_support_and_contradiction_return_conflict():
+    result = AlMizanGovernance().assess([
+        item("support", confidence=0.99, stance="support"),
+        item("contradict", confidence=0.98, stance="contradict"),
+    ])
+    assert result.decision is EvidenceDecision.CONFLICT
+    assert result.reason == "eligible_verified_evidence_has_conflicting_stances"
+
+
+def test_contradiction_without_verified_support_abstains():
+    result = AlMizanGovernance().assess([
+        item("contradict", confidence=0.99, stance="contradict"),
+    ])
+    assert result.decision is EvidenceDecision.ABSTAIN
+
+
+def test_unknown_stance_keeps_legacy_margin_behavior():
+    result = AlMizanGovernance(min_margin=0.1).assess([
+        item("a", confidence=0.92, stance="unknown"),
+        item("b", confidence=0.88, stance="unknown"),
+    ])
+    assert result.decision is EvidenceDecision.CONFLICT
+    assert result.reason == "top_evidence_confidence_margin_too_small"
+
+
+@pytest.mark.parametrize("stance", ["", "SUPPORT", "deny", None, True])
+def test_rejects_invalid_stance_values(stance):
+    with pytest.raises((ValueError, TypeError)):
+        AlMizanGovernance().assess([item(stance=stance)])
+
+
+def test_unverified_stances_do_not_override_verified_evidence():
+    result = AlMizanGovernance(require_verified=False).assess([
+        item("support", confidence=0.99, stance="support"),
+        item("unverified-contradiction", confidence=0.81, verified=False, stance="contradict"),
+    ])
+    assert result.decision is EvidenceDecision.ACCEPT
+    assert result.selected.evidence_id == "support"
 
 
 def test_reports_conflict_when_top_evidence_is_too_close():

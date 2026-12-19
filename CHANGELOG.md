@@ -5,6 +5,8 @@
 ### Fixed
 - Reject boolean values in QMS-METHQAL weight matrices and Al-Mizan numeric thresholds instead of silently coercing them to floats.
 
+- Add explicit host-supplied evidence stances so verified agreement and contradiction are distinguished without inferring semantics from quote text.
+
 
 - Reject boolean values in QMS-METHQAL deviation and external vectors before numeric conversion; add regression tests for both paths.
 

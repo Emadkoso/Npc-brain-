@@ -5,7 +5,7 @@ on:
     # Full matrix runs on main; feature branches are validated through pull_request.
     branches: [ main ]
   pull_request:
-    branches: [ main, feat/continuous-ground-robot-simulation-v1, feat/tii-agent-brain-evaluation-v1, fix/semantic-memory-retrieval, feat/evidence-grounded-answerability, fix/input-validation-bool-parity, fix/al-mizan-explicit-evidence-stance ]
+    branches: [ main, feat/continuous-ground-robot-simulation-v1, feat/tii-agent-brain-evaluation-v1, fix/semantic-memory-retrieval, feat/evidence-grounded-answerability, fix/input-validation-bool-parity, fix/al-mizan-explicit-evidence-stance, stack/pr2-final-base ]
 
 permissions:
   contents: read
@@ -61,6 +61,14 @@ jobs:
           }
       - name: Run Agent Brain focused test suite
         run: make test-agent
+      - name: Run BurhanGate regression tests when present
+        if: ${{ hashFiles('tests/test_gate.py') != '' }}
+        run: python -m pytest -q tests/test_gate.py
+      - name: Run BurhanGate demo when present
+        if: ${{ hashFiles('examples/gate_demo.py') != '' }}
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python examples/gate_demo.py
       - name: Run NPC canonical fact lifecycle regression tests
         run: python -m pytest -q tests/test_npc_fact_lifecycle.py
       - name: Run read-only retrieval diagnostic tests

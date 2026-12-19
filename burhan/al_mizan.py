@@ -32,6 +32,7 @@ class EvidenceItem:
     verified: bool
     superseded: bool = False
     claim: str = ""
+    stance: str = "unknown"
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,10 @@ class AlMizanGovernance:
             raise TypeError("verified and superseded must be bool values")
         if not isinstance(item.claim, str):
             raise TypeError("claim must be a string")
+        if not isinstance(item.stance, str):
+            raise TypeError("stance must be a string")
+        if item.stance not in {"support", "contradict", "unknown"}:
+            raise ValueError("stance must be support, contradict, or unknown")
         if isinstance(item.confidence, bool) or not isinstance(item.confidence, (int, float)):
             raise TypeError("confidence must be an int or float")
         AlMizanGovernance._unit_interval(item.confidence, "confidence")
@@ -142,7 +147,34 @@ class AlMizanGovernance:
                 EvidenceDecision.ABSTAIN, None, 0, rejected, reason,
             )
 
-        # Deterministic ordering makes the result reproducible.
+        # Stance is trusted host metadata, not inferred from quote wording.
+        verified_eligible = [item for item in eligible if item.verified]
+        has_support = any(item.stance == "support" for item in verified_eligible)
+        has_contradiction = any(item.stance == "contradict" for item in verified_eligible)
+
+        if has_support and has_contradiction:
+            return EvidenceAssessment(
+                EvidenceDecision.CONFLICT, None, len(eligible), rejected,
+                "eligible_verified_evidence_has_conflicting_stances",
+            )
+        if has_contradiction and not has_support:
+            return EvidenceAssessment(
+                EvidenceDecision.ABSTAIN, None, len(eligible), rejected,
+                "no_verified_supporting_stance_for_claim",
+            )
+
+        supporting = [item for item in verified_eligible if item.stance == "support"]
+        if len(supporting) >= 2:
+            ranked_support = sorted(
+                supporting, key=lambda item: (-item.confidence, item.evidence_id)
+            )
+            return EvidenceAssessment(
+                EvidenceDecision.ACCEPT, ranked_support[0], len(eligible), rejected,
+                "multiple_verified_support_stances_agree",
+            )
+
+        # Deterministic legacy margin behavior remains for unknown stance and
+        # single-support cases; confidence proximity alone is not semantic proof.
         ranked = sorted(eligible, key=lambda item: (-item.confidence, item.evidence_id))
         if len(ranked) > 1:
             margin = ranked[0].confidence - ranked[1].confidence
